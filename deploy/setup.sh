@@ -6,7 +6,7 @@ REPO="${1:?Usage: bash setup.sh <git-repo-url>}"
 APP_DIR=/var/www/getmein
 
 apt-get update
-apt-get install -y curl git nginx certbot python3-certbot-nginx ufw
+apt-get install -y curl git nginx certbot python3-certbot-nginx
 
 # Node.js 22 LTS
 if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 22 ]; then
@@ -36,13 +36,9 @@ pm2 startup systemd -u root --hp /root | tail -1 | bash || true
 # Nginx
 cp deploy/nginx-getmein.conf /etc/nginx/sites-available/getmein
 ln -sf /etc/nginx/sites-available/getmein /etc/nginx/sites-enabled/getmein
-rm -f /etc/nginx/sites-enabled/default
 nginx -t && systemctl reload nginx
 
-# Firewall
-ufw allow OpenSSH
-ufw allow 'Nginx Full'
-ufw --force enable
+# NOTE: no firewall changes / default-site removal here, so other sites on this server are untouched.
 
 echo
 echo "Done. Once getmein.shop DNS points to this server, enable HTTPS with:"
