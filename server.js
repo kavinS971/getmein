@@ -298,7 +298,7 @@ function requireAdmin(req, res, next) {
 
 const loginAttempts = new Map(); // ip -> { count, until }
 app.post('/api/admin/login', (req, res) => {
-  const ip = req.ip;
+  const ip = req.get('cf-connecting-ip') || req.ip; // real visitor IP behind Cloudflare
   const rec = loginAttempts.get(ip) || { count: 0, until: 0 };
   if (rec.until > Date.now()) return res.status(429).json({ error: 'Too many attempts. Try again in a few minutes.' });
   if (!ADMIN_PASSWORD) return res.status(503).json({ error: 'Admin password is not configured on the server.' });
