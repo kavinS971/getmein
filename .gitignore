@@ -3,3 +3,4 @@ node_modules/
 data/
 public/uploads/*
 !public/uploads/.gitkeep
+.node-bin
