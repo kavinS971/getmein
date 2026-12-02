@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GetMeIn — Opening soon | Toys & Gifts</title>
+  <meta name="description" content="GetMeIn — toys and gifts that turn moments into memories. Our store is opening soon!">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#14392c">
+  <link rel="icon" href="__LOGO__">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root { --green:#14392c; --green-2:#1f5240; --lime:#a5c82a; --lime-soft:#f1f7d9; --cream:#fffdf6; --muted:#64736b; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      font-family: 'Nunito', system-ui, sans-serif; color: var(--green); min-height: 100vh;
+      display: grid; place-items: center; padding: 24px; overflow-x: hidden;
+      background:
+        radial-gradient(700px 400px at 90% 0%, #eaf5c6 0%, transparent 60%),
+        radial-gradient(600px 400px at 0% 100%, #ffe8ef 0%, transparent 60%), var(--cream);
+    }
+    .floaters span { position: fixed; font-size: clamp(2rem, 5vw, 3.4rem); opacity: .9; animation: float 6s ease-in-out infinite; filter: drop-shadow(0 8px 10px rgba(0,0,0,.1)); user-select: none; }
+    .floaters span:nth-child(1) { top: 8%;  left: 8%; }
+    .floaters span:nth-child(2) { top: 14%; right: 10%; animation-delay: -1.5s; }
+    .floaters span:nth-child(3) { bottom: 12%; left: 12%; animation-delay: -3s; }
+    .floaters span:nth-child(4) { bottom: 8%; right: 8%; animation-delay: -4.5s; }
+    .floaters span:nth-child(5) { top: 48%; left: 3%; animation-delay: -2s; }
+    .floaters span:nth-child(6) { top: 52%; right: 4%; animation-delay: -5s; }
+    @keyframes float { 50% { transform: translateY(-16px) rotate(-6deg); } }
+
+    .card {
+      position: relative; width: min(640px, 100%); background: #fff; border-radius: 32px; padding: 48px 40px 40px;
+      text-align: center; box-shadow: 0 30px 80px -30px rgba(20,57,44,.35); border: 1px solid #e7ece3;
+    }
+    .logo { width: min(320px, 80%); height: auto; margin: 0 auto 8px; display: block; }
+    .pill { display: inline-flex; gap: 8px; align-items: center; background: var(--lime-soft); color: var(--green-2);
+      font-weight: 800; font-size: .9rem; padding: 6px 14px; border-radius: 999px; margin: 14px 0 6px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--lime); animation: pulse 1.6s infinite; }
+    @keyframes pulse { 50% { box-shadow: 0 0 0 8px rgba(165,200,42,0); } 0% { box-shadow: 0 0 0 0 rgba(165,200,42,.6); } }
+    h1 { font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: clamp(2rem, 5vw, 2.9rem); line-height: 1.1; margin: 14px 0 12px; }
+    h1 em { font-style: normal; color: var(--lime); }
+    p.lead { color: var(--muted); font-size: 1.1rem; line-height: 1.6; margin: 0 auto 26px; max-width: 470px; }
+
+    .progress { height: 12px; background: #eef2e8; border-radius: 99px; overflow: hidden; max-width: 380px; margin: 0 auto 8px; }
+    .progress i { display: block; height: 100%; width: 85%; border-radius: 99px;
+      background: repeating-linear-gradient(45deg, var(--lime) 0 14px, #b9d84a 14px 28px); background-size: 40px 40px; animation: stripes 1s linear infinite; }
+    @keyframes stripes { to { background-position: 40px 0; } }
+    .progress-label { font-size: .85rem; font-weight: 800; color: var(--muted); margin-bottom: 28px; }
+
+    .cats { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 30px; }
+    .cats span { background: #f7f9f3; border: 1px solid #e7ece3; padding: 7px 14px; border-radius: 999px; font-weight: 700; font-size: .9rem; }
+
+    .contact { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 13px 24px; border-radius: 999px; font-weight: 800; text-decoration: none; transition: transform .15s, background .2s; }
+    .btn:hover { transform: translateY(-2px); }
+    .btn-primary { background: var(--green); color: #fff; }
+    .btn-primary:hover { background: var(--green-2); }
+    .btn-lime { background: var(--lime); color: var(--green); }
+    footer { margin-top: 30px; font-size: .85rem; color: var(--muted); }
+
+    @media (max-width: 520px) { .card { padding: 36px 22px 28px; border-radius: 26px; } .floaters span:nth-child(n+5) { display: none; } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="floaters" aria-hidden="true"><span>🧸</span><span>🎁</span><span>🧩</span><span>🎈</span><span>💝</span><span>📸</span></div>
+
+  <main class="card">
+    <img class="logo" src="__LOGO__" alt="GetMeIn — Gift your memories with us!">
+    <span class="pill"><span class="dot"></span> Store opening soon</span>
+    <h1>Something <em>special</em> is being wrapped for you 🎀</h1>
+    <p class="lead">We’re putting the finishing touches on our new online store for toys, personalised gifts and memory keepsakes. Check back very soon!</p>
+
+    <div class="progress" role="progressbar" aria-valuenow="85" aria-valuemin="0" aria-valuemax="100" aria-label="Launch progress"><i></i></div>
+    <div class="progress-label">Almost ready… 85%</div>
+
+    <div class="cats" aria-label="Coming categories">
+      <span>🧸 Soft Toys</span><span>🧩 Educational Toys</span><span>💝 Personalised Gifts</span>
+      <span>📸 Photo Gifts</span><span>🎂 Birthday</span><span>🎁 Hampers</span>
+    </div>
+
+    <div class="contact">
+      <a class="btn btn-primary" href="mailto:support@getmein.shop">✉️ support@getmein.shop</a>
+      <!-- To add WhatsApp, replace 91XXXXXXXXXX with your number and remove the comment markers:
+      <a class="btn btn-lime" href="https://wa.me/91XXXXXXXXXX" target="_blank" rel="noopener">💬 WhatsApp us</a> -->
+    </div>
+
+    <footer>© <span id="y">2026</span> GetMeIn · getmein.shop</footer>
+  </main>
+  <script>document.getElementById('y').textContent = new Date().getFullYear();</script>
+</body>
+</html>
