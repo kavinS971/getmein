@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your cart — GetMeIn</title>
+  <meta name="theme-color" content="#14392c">
+  <link rel="icon" href="/images/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header id="site-header"></header>
+  <main class="container">
+    <div class="page-head">
+      <div class="crumbs"><a href="/">Home</a> / Cart</div>
+      <h1>Your cart</h1>
+    </div>
+
+    <div id="empty" class="empty hidden" style="margin-bottom:60px">
+      <div class="big">🧸</div>
+      <h3>Your cart is empty</h3>
+      <p class="muted">Let’s find something that makes someone smile.</p>
+      <a class="btn btn-primary" href="/shop">Start shopping</a>
+    </div>
+
+    <div class="cart-layout hidden" id="layout">
+      <div>
+        <div class="panel"><div id="items"></div></div>
+
+        <form class="panel" id="checkout-form" novalidate>
+          <h2>Delivery details</h2>
+          <div class="form-grid">
+            <div class="field full"><label for="name">Full name</label><input class="input" id="name" name="name" autocomplete="name" required></div>
+            <div class="field"><label for="phone">Mobile number</label><input class="input" id="phone" name="phone" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel-national" placeholder="10-digit mobile" required></div>
+            <div class="field"><label for="email">Email</label><input class="input" id="email" name="email" type="email" autocomplete="email" required></div>
+            <div class="field full"><label for="address">Address</label><textarea class="input" id="address" name="address" rows="2" autocomplete="street-address" placeholder="House no., street, area, landmark" required></textarea></div>
+            <div class="field"><label for="city">City</label><input class="input" id="city" name="city" autocomplete="address-level2" required></div>
+            <div class="field"><label for="state">State</label><input class="input" id="state" name="state" autocomplete="address-level1" list="states" required></div>
+            <div class="field"><label for="pincode">Pincode</label><input class="input" id="pincode" name="pincode" inputmode="numeric" maxlength="6" autocomplete="postal-code" required></div>
+            <div class="field full"><label for="notes">Order notes / personalisation <span class="muted">(optional)</span></label><textarea class="input" id="notes" name="notes" rows="3" placeholder="Name to engrave, gift message, photo instructions…"></textarea></div>
+          </div>
+        </form>
+      </div>
+
+      <aside class="panel" style="position:sticky;top:96px">
+        <h2>Order summary</h2>
+        <div class="ship-meter" id="ship-meter"></div>
+        <div class="sum-row"><span>Subtotal</span><strong id="subtotal"></strong></div>
+        <div class="sum-row"><span>Shipping</span><strong id="shipping"></strong></div>
+        <label class="check" style="margin:8px 0"><input type="checkbox" id="gift-wrap"> <span>Add gift wrap 🎀 (<span id="wrap-fee"></span>)</span></label>
+        <div class="sum-row hidden" id="wrap-row"><span>Gift wrap</span><strong id="wrap"></strong></div>
+        <div class="sum-row total"><span>Total</span><span id="total"></span></div>
+        <div id="error" class="alert alert-error hidden" role="alert"></div>
+        <button class="btn btn-primary btn-block" id="pay" style="margin-top:16px">Pay securely</button>
+        <div class="secure-note">🔒 Payments secured by Razorpay · UPI · Cards · NetBanking</div>
+        <p class="muted" style="font-size:.8rem;text-align:center;margin:10px 0 0">By placing the order you agree to our <a href="/policies#terms" style="text-decoration:underline">terms</a> &amp; <a href="/policies#refunds" style="text-decoration:underline">refund policy</a>.</p>
+      </aside>
+    </div>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <datalist id="states">
+    <option>Andhra Pradesh</option><option>Arunachal Pradesh</option><option>Assam</option><option>Bihar</option><option>Chhattisgarh</option>
+    <option>Goa</option><option>Gujarat</option><option>Haryana</option><option>Himachal Pradesh</option><option>Jharkhand</option>
+    <option>Karnataka</option><option>Kerala</option><option>Madhya Pradesh</option><option>Maharashtra</option><option>Manipur</option>
+    <option>Meghalaya</option><option>Mizoram</option><option>Nagaland</option><option>Odisha</option><option>Punjab</option>
+    <option>Rajasthan</option><option>Sikkim</option><option>Tamil Nadu</option><option>Telangana</option><option>Tripura</option>
+    <option>Uttar Pradesh</option><option>Uttarakhand</option><option>West Bengal</option><option>Delhi</option><option>Jammu and Kashmir</option>
+    <option>Ladakh</option><option>Puducherry</option><option>Chandigarh</option><option>Andaman and Nicobar Islands</option>
+    <option>Dadra and Nagar Haveli and Daman and Diu</option><option>Lakshadweep</option>
+  </datalist>
+
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <script src="/js/common.js"></script>
+  <script>
+    (async () => {
+      const { esc, money, cart } = GMI;
+      const cfg = await GMI.config();
+      const $ = id => document.getElementById(id);
+      let live = {}; // latest product data from server, keyed by id
+      let problems = false;
+
+      // Restore saved delivery details for returning customers
+      const SAVED = 'gmi_customer';
+      const form = $('checkout-form');
+      try {
+        const saved = JSON.parse(localStorage.getItem(SAVED)) || {};
+        for (const [k, v] of Object.entries(saved)) if (form.elements[k] && k !== 'notes') form.elements[k].value = v;
+      } catch {}
+
+      async function refresh() {
+        const items = cart.get();
+        if (items.length) {
+          const fresh = await GMI.api('/api/products?ids=' + items.map(i => i.id).join(',')).catch(() => null);
+          if (fresh) {
+            live = Object.fromEntries(fresh.map(p => [p.id, p]));
+            // keep cart prices in sync with server
+            cart.save(items.map(i => live[i.id] ? { ...i, price: live[i.id].price, name: live[i.id].name, image: live[i.id].image } : i));
+          }
+        }
+        render();
+      }
+
+      function render() {
+        const items = cart.get();
+        $('empty').classList.toggle('hidden', items.length > 0);
+        $('layout').classList.toggle('hidden', items.length === 0);
+        if (!items.length) return;
+
+        problems = false;
+        $('items').innerHTML = items.map(i => {
+          const p = live[i.id];
+          let warn = '';
+          if (Object.keys(live).length && !p) { warn = 'No longer available — please remove'; problems = true; }
+          else if (p && p.stock < i.qty) { warn = p.stock ? `Only ${p.stock} in stock` : 'Out of stock'; problems = true; }
+          const max = Math.min(p?.stock ?? 20, 20);
+          return `<div class="cart-item">
+            <a class="cart-thumb" href="/product?slug=${encodeURIComponent(i.slug)}" style="background:${esc(i.color || '#fff0d1')}">
+              ${i.image ? `<img src="${esc(i.image)}" alt="">` : esc(i.emoji || '🎁')}
+            </a>
+            <div>
+              <a class="name" href="/product?slug=${encodeURIComponent(i.slug)}">${esc(i.name)}</a>
+              <div class="muted">${money(i.price)} each</div>
+              ${warn ? `<div class="warn">${warn}</div>` : ''}
+            </div>
+            <div class="right">
+              <div class="qty">
+                <button type="button" data-dec="${i.id}" aria-label="Decrease">−</button>
+                <input value="${i.qty}" readonly aria-label="Quantity">
+                <button type="button" data-inc="${i.id}" data-max="${max}" aria-label="Increase">+</button>
+              </div>
+              <strong>${money(i.price * i.qty)}</strong>
+              <button class="link-btn" data-rm="${i.id}">Remove</button>
+            </div>
+          </div>`;
+        }).join('');
+
+        const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
+        const shipping = subtotal >= cfg.freeShippingAbove ? 0 : cfg.shippingFee;
+        const wrap = $('gift-wrap').checked ? cfg.giftWrapFee : 0;
+        const total = subtotal + shipping + wrap;
+
+        $('subtotal').textContent = money(subtotal);
+        $('shipping').textContent = shipping ? money(shipping) : 'FREE';
+        $('wrap-fee').textContent = '+' + money(cfg.giftWrapFee);
+        $('wrap').textContent = money(wrap);
+        $('wrap-row').classList.toggle('hidden', !wrap);
+        $('total').textContent = money(total);
+        $('pay').textContent = `Pay ${money(total)} securely`;
+        $('pay').disabled = problems;
+
+        const left = cfg.freeShippingAbove - subtotal;
+        $('ship-meter').innerHTML = left > 0
+          ? `Add ${money(left)} more for <strong>FREE shipping</strong> 🚚<div class="bar"><i style="width:${Math.min(100, subtotal / cfg.freeShippingAbove * 100)}%"></i></div>`
+          : `🎉 Yay! You’ve unlocked <strong>FREE shipping</strong><div class="bar"><i style="width:100%"></i></div>`;
+      }
+
+      $('items').addEventListener('click', e => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        const items = cart.get();
+        if (b.dataset.rm) cart.remove(Number(b.dataset.rm));
+        if (b.dataset.dec) { const i = items.find(x => x.id === Number(b.dataset.dec)); cart.setQty(i.id, i.qty - 1); }
+        if (b.dataset.inc) { const i = items.find(x => x.id === Number(b.dataset.inc)); cart.setQty(i.id, Math.min(i.qty + 1, Number(b.dataset.max))); }
+        render();
+      });
+      $('gift-wrap').addEventListener('change', render);
+      $('phone').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10); });
+      $('pincode').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); });
+
+      function showError(msg) {
+        $('error').textContent = msg;
+        $('error').classList.toggle('hidden', !msg);
+      }
+
+      function validate(c) {
+        if (c.name.trim().length < 2) return ['name', 'Please enter your full name.'];
+        if (!/^[6-9]\d{9}$/.test(c.phone)) return ['phone', 'Please enter a valid 10-digit mobile number.'];
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email.trim())) return ['email', 'Please enter a valid email address.'];
+        if (c.address.trim().length < 5) return ['address', 'Please enter your full address.'];
+        if (!c.city.trim()) return ['city', 'Please enter your city.'];
+        if (!c.state.trim()) return ['state', 'Please enter your state.'];
+        if (!/^\d{6}$/.test(c.pincode)) return ['pincode', 'Please enter a valid 6-digit pincode.'];
+        return null;
+      }
+
+      $('pay').addEventListener('click', async () => {
+        showError('');
+        const customer = Object.fromEntries(new FormData(form));
+        const invalid = validate(customer);
+        if (invalid) { showError(invalid[1]); form.elements[invalid[0]].focus(); return; }
+        if (typeof Razorpay === 'undefined') { showError('Payment service failed to load. Check your connection and refresh.'); return; }
+
+        const { notes, ...remember } = customer;
+        localStorage.setItem(SAVED, JSON.stringify(remember));
+
+        const btn = $('pay');
+        btn.disabled = true;
+        btn.textContent = 'Starting secure payment…';
+        try {
+          const order = await GMI.api('/api/checkout', {
+            method: 'POST',
+            body: { customer, giftWrap: $('gift-wrap').checked, items: cart.get().map(i => ({ id: i.id, qty: i.qty })) },
+          });
+          const rzp = new Razorpay({
+            key: order.key,
+            amount: order.amount,
+            currency: order.currency,
+            order_id: order.razorpayOrderId,
+            name: 'GetMeIn',
+            description: `Order ${order.orderNumber}`,
+            image: location.origin + '/images/logo.png',
+            prefill: { name: order.customer.name, email: order.customer.email, contact: order.customer.phone },
+            notes: { order_number: order.orderNumber },
+            theme: { color: '#14392c' },
+            handler: async resp => {
+              btn.textContent = 'Confirming payment…';
+              try {
+                const result = await GMI.api('/api/checkout/verify', { method: 'POST', body: resp });
+                sessionStorage.setItem('gmi_last_order', JSON.stringify(result));
+                cart.clear();
+                location.href = '/order-success?no=' + encodeURIComponent(result.orderNumber);
+              } catch (err) {
+                showError(`We received your payment but couldn't confirm it automatically. Please contact us with order ${order.orderNumber}.`);
+                btn.disabled = false; render();
+              }
+            },
+            modal: { ondismiss: () => { btn.disabled = false; render(); } },
+          });
+          rzp.on('payment.failed', r => showError('Payment failed: ' + (r.error?.description || 'please try again.')));
+          rzp.open();
+        } catch (err) {
+          showError(err.message);
+          btn.disabled = false;
+          refresh();
+        }
+      });
+
+      await refresh();
+    })();
+  </script>
+</body>
+</html>

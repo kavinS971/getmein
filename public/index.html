@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GetMeIn — Toys & Gifts | Gift your memories with us!</title>
+  <meta name="description" content="Shop soft toys, educational toys, personalised and photo gifts, hampers and more at GetMeIn. Secure payments, gift wrapping and fast delivery across India.">
+  <meta property="og:title" content="GetMeIn — Toys & Gifts">
+  <meta property="og:description" content="Gift your memories with us! Toys, personalised gifts and hampers.">
+  <meta property="og:image" content="/images/logo.png">
+  <meta name="theme-color" content="#14392c">
+  <link rel="icon" href="/images/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main>
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <span class="eyebrow">💚 Gift your memories with us!</span>
+          <h1>Toys &amp; gifts that make <span class="hl">hearts smile<svg viewBox="0 0 300 14" preserveAspectRatio="none" aria-hidden="true"><path d="M2 10 Q 75 2 150 8 T 298 6" fill="none" stroke="#a5c82a" stroke-width="5" stroke-linecap="round"/></svg></span></h1>
+          <p class="lead">From cuddly plushies to personalised keepsakes — find the perfect gift for every age, every occasion and every memory worth celebrating.</p>
+          <div class="hero-cta">
+            <a href="/shop" class="btn btn-primary">Shop now →</a>
+            <a href="#categories" class="btn btn-outline">Explore categories</a>
+          </div>
+          <div class="hero-stats">
+            <div><strong>500+</strong><span>Happy gifts</span></div>
+            <div><strong>100%</strong><span>Secure checkout</span></div>
+            <div><strong>🎁</strong><span>Gift wrapping</span></div>
+          </div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="hero-blob"></div>
+          <div class="hero-center"><span class="big">🐼</span></div>
+          <div class="float f1">🧸</div>
+          <div class="float f2">🎁</div>
+          <div class="float f3">🧩</div>
+          <div class="float f4">🎈</div>
+          <span class="hero-tag">New gifts every week ✨</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Categories -->
+    <section class="section section-alt" id="categories">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Shop by category</h2>
+            <p>Something special for everyone you love</p>
+          </div>
+          <a class="link-arrow" href="/shop">View all products →</a>
+        </div>
+        <div class="cat-grid" id="cat-grid"></div>
+      </div>
+    </section>
+
+    <!-- Bestsellers -->
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Bestsellers</h2>
+            <p>Our most-loved toys and gifts right now</p>
+          </div>
+          <a class="link-arrow" href="/shop?sort=popular">See more →</a>
+        </div>
+        <div class="product-grid" id="featured"></div>
+      </div>
+    </section>
+
+    <!-- Promo -->
+    <section class="container">
+      <div class="promo">
+        <div class="promo-text">
+          <h2>Turn your memories into <em>gifts</em></h2>
+          <p>Photo frames, custom name plaques, personalised mugs and scrapbooks — tell us your story in the order notes and we’ll craft it with love.</p>
+          <a href="/shop?category=photo-memory-gifts" class="btn btn-lime">Shop memory gifts →</a>
+        </div>
+        <div class="promo-art" aria-hidden="true">
+          <div>📸</div><div>💝</div><div>🖼️</div><div>☕</div><div>🪵</div><div>📒</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- New arrivals -->
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>New arrivals</h2>
+            <p>Fresh picks just landed in the store</p>
+          </div>
+          <a class="link-arrow" href="/shop?sort=newest">Shop new →</a>
+        </div>
+        <div class="product-grid" id="newest"></div>
+      </div>
+    </section>
+
+    <!-- Trust -->
+    <section class="container" style="padding-bottom: 40px">
+      <div class="trust">
+        <div><span class="ti">🔒</span><p style="margin:0"><strong>Secure payments</strong><span>UPI, cards &amp; netbanking via Razorpay</span></p></div>
+        <div><span class="ti">🚚</span><p style="margin:0"><strong>Fast delivery</strong><span>Shipped across India</span></p></div>
+        <div><span class="ti">🎀</span><p style="margin:0"><strong>Gift wrapping</strong><span>Add a personal touch at checkout</span></p></div>
+        <div><span class="ti">💬</span><p style="margin:0"><strong>Friendly support</strong><span>We’re here to help you gift</span></p></div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script src="/js/common.js"></script>
+  <script>
+    (async () => {
+      const skel = n => Array(n).fill('<div class="skeleton"></div>').join('');
+      const featured = document.getElementById('featured');
+      const newest = document.getElementById('newest');
+      featured.innerHTML = newest.innerHTML = skel(4);
+
+      const [cats, top, fresh] = await Promise.all([
+        GMI.api('/api/categories'),
+        GMI.api('/api/products?featured=1&limit=8'),
+        GMI.api('/api/products?sort=newest&limit=4'),
+      ]).catch(() => [[], [], []]);
+
+      document.getElementById('cat-grid').innerHTML = cats.map(c => `
+        <a class="cat-card" href="/shop?category=${encodeURIComponent(c.slug)}" style="background:${GMI.esc(c.color)}">
+          <div class="ico">${GMI.esc(c.emoji)}</div>
+          <h3>${GMI.esc(c.name)}</h3>
+          <span>${c.product_count} item${c.product_count === 1 ? '' : 's'}</span>
+        </a>`).join('');
+
+      GMI.renderProducts(featured, top);
+      GMI.renderProducts(newest, fresh);
+      if (!top.length) featured.innerHTML = '<p class="muted">Products coming soon!</p>';
+    })();
+  </script>
+</body>
+</html>

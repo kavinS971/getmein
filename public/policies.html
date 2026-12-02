@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Policies — GetMeIn</title>
+  <meta name="theme-color" content="#14392c">
+  <link rel="icon" href="/images/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header id="site-header"></header>
+  <main class="container prose">
+    <!-- NOTE TO STORE OWNER: review every section below and replace the
+         text in [square brackets] with your real business details before going live. -->
+    <div class="page-head">
+      <div class="crumbs"><a href="/">Home</a> / Policies</div>
+      <h1>Store policies</h1>
+      <nav class="toc">
+        <a href="#contact">Contact us</a><a href="#shipping">Shipping</a><a href="#refunds">Returns &amp; refunds</a>
+        <a href="#terms">Terms &amp; conditions</a><a href="#privacy">Privacy</a>
+      </nav>
+    </div>
+
+    <h2 id="contact">Contact us</h2>
+    <p>GetMeIn (getmein.shop) is operated by <strong>[Registered business name]</strong>.</p>
+    <ul>
+      <li>Email: <span data-store="email">[support email]</span></li>
+      <li>Phone: <span data-store="phone">[phone number]</span></li>
+      <li>Address: <span data-store="address">[registered address]</span></li>
+    </ul>
+    <p>We usually respond within 24 hours on working days (Mon–Sat, 10am–7pm IST).</p>
+
+    <h2 id="shipping">Shipping policy</h2>
+    <ul>
+      <li>We ship across India through trusted courier partners.</li>
+      <li>Orders are dispatched within <strong>[1–3]</strong> business days. Personalised items may take <strong>[3–5]</strong> business days to prepare.</li>
+      <li>Delivery usually takes <strong>[3–7]</strong> business days after dispatch depending on your location.</li>
+      <li>Shipping is free on orders above the amount shown at checkout; a flat shipping fee applies otherwise.</li>
+      <li>Once shipped, you can track your order on our <a href="/track">Track order</a> page.</li>
+    </ul>
+
+    <h2 id="refunds">Returns, cancellations &amp; refunds</h2>
+    <ul>
+      <li>Orders can be cancelled before they are shipped by contacting us with your order number. Paid amounts are refunded in full.</li>
+      <li>If an item arrives damaged or incorrect, contact us within <strong>[48 hours]</strong> of delivery with photos and an unboxing video, and we’ll arrange a replacement or refund.</li>
+      <li>Personalised / customised products cannot be returned unless they are damaged or defective.</li>
+      <li>Approved refunds are processed to the original payment method within <strong>[5–7]</strong> business days.</li>
+    </ul>
+
+    <h2 id="terms">Terms &amp; conditions</h2>
+    <p>By using getmein.shop and placing an order you agree to these terms.</p>
+    <ul>
+      <li>All prices are in Indian Rupees (INR) and inclusive of applicable taxes.</li>
+      <li>Product images are for illustration; actual colours and designs may vary slightly.</li>
+      <li>We reserve the right to cancel orders in case of pricing errors, stock unavailability or suspected fraud, with a full refund.</li>
+      <li>Toys should be used under adult supervision and according to the age guidance on the product.</li>
+      <li>Payments are processed securely by Razorpay. We do not store your card or bank details.</li>
+      <li>These terms are governed by the laws of India; disputes are subject to the courts of <strong>[your city]</strong>.</li>
+    </ul>
+
+    <h2 id="privacy">Privacy policy</h2>
+    <ul>
+      <li>We collect your name, contact details and delivery address only to process and deliver your order and to provide support.</li>
+      <li>Payment information is handled directly by Razorpay and never stored on our servers.</li>
+      <li>We share your delivery details only with our courier partners for delivery.</li>
+      <li>We do not sell your personal information. To request deletion of your data, contact us at the email above.</li>
+    </ul>
+  </main>
+  <footer id="site-footer"></footer>
+  <script src="/js/common.js"></script>
+  <script>
+    GMI.config().then(cfg => {
+      document.querySelectorAll('[data-store]').forEach(el => {
+        const v = cfg.store?.[el.dataset.store];
+        if (v) el.textContent = v;
+      });
+    });
+  </script>
+</body>
+</html>

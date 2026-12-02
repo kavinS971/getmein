@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Product — GetMeIn</title>
+  <meta name="theme-color" content="#14392c">
+  <link rel="icon" href="/images/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header id="site-header"></header>
+  <main class="container">
+    <div class="page-head" style="padding-bottom:0"><div class="crumbs" id="crumbs"><a href="/">Home</a> / <a href="/shop">Shop</a></div></div>
+    <div id="pdp"><div class="pdp"><div class="skeleton" style="aspect-ratio:1"></div><div class="skeleton"></div></div></div>
+
+    <section class="section hidden" id="related-wrap" style="padding-top:20px">
+      <div class="section-head"><h2>You may also like</h2></div>
+      <div class="product-grid" id="related"></div>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script src="/js/common.js"></script>
+  <script>
+    (async () => {
+      const { esc, money, discount } = GMI;
+      const slug = new URLSearchParams(location.search).get('slug');
+      const root = document.getElementById('pdp');
+      let p;
+      try {
+        p = await GMI.api('/api/products/' + encodeURIComponent(slug || ''));
+      } catch {
+        root.innerHTML = `<div class="empty" style="margin:20px 0 60px"><div class="big">🙈</div><h3>Product not found</h3>
+          <p class="muted">It may have sold out or moved.</p><a class="btn btn-primary" href="/shop">Back to shop</a></div>`;
+        return;
+      }
+      document.title = `${p.name} — GetMeIn`;
+      if (p.category_slug) {
+        document.getElementById('crumbs').insertAdjacentHTML('beforeend',
+          ` / <a href="/shop?category=${encodeURIComponent(p.category_slug)}">${esc(p.category_name)}</a>`);
+      }
+
+      const off = discount(p.price, p.mrp);
+      const stockLabel = p.stock <= 0 ? '<span class="stock out">● Out of stock</span>'
+        : p.stock <= 5 ? `<span class="stock low">● Hurry, only ${p.stock} left</span>`
+        : '<span class="stock in">● In stock</span>';
+      const maxQty = Math.min(p.stock, 20);
+
+      root.innerHTML = `
+        <div class="pdp">
+          <div class="pdp-media" style="background:${esc(GMI.bg(p))}">${GMI.media(p)}</div>
+          <div>
+            ${p.category_name ? `<span class="card-cat">${esc(p.category_name)}</span>` : ''}
+            <h1>${esc(p.name)}</h1>
+            <div class="price-row" style="margin-bottom:8px">
+              <span class="price">${money(p.price)}</span>
+              ${off ? `<span class="mrp">${money(p.mrp)}</span><span class="off">${off}% off</span>` : ''}
+            </div>
+            <p class="muted" style="margin:0 0 12px;font-size:.9rem">Inclusive of all taxes</p>
+            ${stockLabel}
+            <div class="pdp-actions">
+              <div class="qty">
+                <button type="button" data-q="-1" aria-label="Decrease">−</button>
+                <input id="qty" type="number" value="1" min="1" max="${maxQty}" aria-label="Quantity">
+                <button type="button" data-q="1" aria-label="Increase">+</button>
+              </div>
+              <button class="btn btn-primary" id="add" ${p.stock <= 0 ? 'disabled' : ''}>Add to cart</button>
+              <button class="btn btn-lime" id="buy" ${p.stock <= 0 ? 'disabled' : ''}>Buy now</button>
+            </div>
+            <p class="pdp-desc">${esc(p.description)}</p>
+            <div class="perks">
+              <div>🎁 Gift wrapping available at checkout</div>
+              <div>🔒 Secure payment with UPI, cards &amp; netbanking</div>
+              <div>✍️ Personalisation? Add details in order notes</div>
+            </div>
+          </div>
+        </div>`;
+
+      const qtyEl = document.getElementById('qty');
+      const clamp = v => Math.max(1, Math.min(maxQty || 1, Number(v) || 1));
+      root.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => { qtyEl.value = clamp(Number(qtyEl.value) + Number(b.dataset.q)); }));
+      qtyEl.addEventListener('change', () => { qtyEl.value = clamp(qtyEl.value); });
+      document.getElementById('add').addEventListener('click', () => GMI.addToCart(p, clamp(qtyEl.value)));
+      document.getElementById('buy').addEventListener('click', () => { GMI.cart.add(p, clamp(qtyEl.value)); location.href = '/cart'; });
+
+      if (p.category_slug) {
+        const related = (await GMI.api(`/api/products?category=${encodeURIComponent(p.category_slug)}&limit=5`).catch(() => []))
+          .filter(r => r.id !== p.id).slice(0, 4);
+        if (related.length) {
+          document.getElementById('related-wrap').classList.remove('hidden');
+          GMI.renderProducts(document.getElementById('related'), related);
+        }
+      }
+    })();
+  </script>
+</body>
+</html>

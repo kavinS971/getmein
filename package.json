@@ -1,0 +1,24 @@
+{
+  "name": "getmein-shop",
+  "version": "1.0.0",
+  "description": "GetMeIn — toys & gifts e-commerce store",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "multer": "^2.5.0",
+    "razorpay": "^2.9.8"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "private": true
+}

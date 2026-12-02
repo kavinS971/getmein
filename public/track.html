@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Track your order — GetMeIn</title>
+  <meta name="theme-color" content="#14392c">
+  <link rel="icon" href="/images/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header id="site-header"></header>
+  <main class="container" style="max-width:760px;padding-bottom:60px">
+    <div class="page-head">
+      <div class="crumbs"><a href="/">Home</a> / Track order</div>
+      <h1>Track your order 📦</h1>
+      <p class="muted">Enter your order number and the mobile number used at checkout.</p>
+    </div>
+    <form class="panel" id="form">
+      <div class="form-grid">
+        <div class="field"><label for="no">Order number</label><input class="input" id="no" placeholder="e.g. GMI261202A1B2C3" required></div>
+        <div class="field"><label for="phone">Mobile number</label><input class="input" id="phone" inputmode="numeric" maxlength="10" required></div>
+      </div>
+      <div id="error" class="alert alert-error hidden" role="alert"></div>
+      <button class="btn btn-primary" style="margin-top:16px">Track order</button>
+    </form>
+    <div id="result"></div>
+  </main>
+  <footer id="site-footer"></footer>
+  <script src="/js/common.js"></script>
+  <script>
+    const { esc, money } = GMI;
+    const form = document.getElementById('form');
+    const noEl = document.getElementById('no');
+    const phoneEl = document.getElementById('phone');
+    noEl.value = new URLSearchParams(location.search).get('no') || '';
+    try { phoneEl.value = (JSON.parse(localStorage.getItem('gmi_customer')) || {}).phone || ''; } catch {}
+
+    const STEPS = [['paid', 'Confirmed', '✓'], ['processing', 'Packing', '🎁'], ['shipped', 'Shipped', '🚚'], ['delivered', 'Delivered', '🏠']];
+    const LABEL = { pending_payment: 'Awaiting payment', paid: 'Confirmed', processing: 'Being packed', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled' };
+
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const err = document.getElementById('error');
+      const out = document.getElementById('result');
+      err.classList.add('hidden');
+      out.innerHTML = '';
+      try {
+        const o = await GMI.api(`/api/orders/track?number=${encodeURIComponent(noEl.value)}&phone=${encodeURIComponent(phoneEl.value)}`);
+        const idx = STEPS.findIndex(s => s[0] === o.status);
+        const placed = new Date(o.created_at.replace(' ', 'T') + 'Z').toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+        out.innerHTML = `<div class="panel">
+          <div class="section-head" style="margin-bottom:10px">
+            <div><h2 style="margin:0">${esc(o.order_number)}</h2><p>Placed on ${placed}</p></div>
+            <span class="badge" style="position:static;font-size:.9rem">${LABEL[o.status] || esc(o.status)}</span>
+          </div>
+          ${o.status === 'cancelled' ? '<div class="alert alert-error">This order has been cancelled. Contact us if you have questions.</div>'
+            : o.payment_status !== 'paid' ? '<div class="alert alert-error">Payment for this order was not completed.</div>'
+            : `<div class="timeline">${STEPS.map((s, i) => `<div class="step ${i <= idx ? 'done' : ''}"><div class="dot">${i <= idx ? s[2] : ''}</div>${s[1]}</div>`).join('')}</div>`}
+          ${o.tracking_number ? `<div class="alert alert-ok">🚚 ${esc(o.courier || 'Courier')} tracking number: <strong>${esc(o.tracking_number)}</strong></div>` : ''}
+          <h3 style="margin-top:20px">Items</h3>
+          ${o.items.map(i => `<div class="sum-row"><span>${esc(i.name)} × ${i.qty}</span><strong>${money(i.price * i.qty)}</strong></div>`).join('')}
+          <div class="sum-row total"><span>Total</span><span>${money(o.total)}</span></div>
+        </div>`;
+      } catch (ex) {
+        err.textContent = ex.message;
+        err.classList.remove('hidden');
+      }
+    });
+    if (noEl.value && phoneEl.value) form.requestSubmit();
+  </script>
+</body>
+</html>

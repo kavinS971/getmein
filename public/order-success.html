@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Order confirmed — GetMeIn</title>
+  <meta name="theme-color" content="#14392c">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/images/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header id="site-header"></header>
+  <main class="container">
+    <div class="success">
+      <div class="check-big">🎉</div>
+      <h1>Thank you for your order!</h1>
+      <p class="muted" style="font-size:1.1rem">Your payment was successful. We’re getting your gifts ready with love 💚</p>
+      <div class="panel" style="display:inline-block;margin-top:8px">
+        Order number: <strong id="no" style="font-family:var(--font-head);font-size:1.3rem;color:var(--green)"></strong>
+      </div>
+      <div class="panel order-box hidden" id="details"></div>
+      <div class="hero-cta" style="justify-content:center;margin-top:28px">
+        <a class="btn btn-primary" href="/track" id="track-link">Track your order</a>
+        <a class="btn btn-outline" href="/shop">Continue shopping</a>
+      </div>
+      <p class="muted" style="margin-top:20px">Save your order number — you can track it any time with your mobile number.</p>
+    </div>
+  </main>
+  <footer id="site-footer"></footer>
+  <script src="/js/common.js"></script>
+  <script>
+    const no = new URLSearchParams(location.search).get('no') || '';
+    document.getElementById('no').textContent = no;
+    document.getElementById('track-link').href = '/track?no=' + encodeURIComponent(no);
+    try {
+      const o = JSON.parse(sessionStorage.getItem('gmi_last_order'));
+      if (o && o.orderNumber === no) {
+        const { esc, money } = GMI;
+        const el = document.getElementById('details');
+        el.classList.remove('hidden');
+        el.innerHTML = `<h2>Order summary</h2>
+          ${o.items.map(i => `<div class="sum-row"><span>${esc(i.name)} × ${i.qty}</span><strong>${money(i.price * i.qty)}</strong></div>`).join('')}
+          <div class="sum-row"><span>Shipping &amp; extras</span><strong>${o.shipping ? money(o.shipping) : 'FREE'}</strong></div>
+          <div class="sum-row total"><span>Total paid</span><span>${money(o.total)}</span></div>
+          <p class="muted" style="margin:12px 0 0">A confirmation will be sent to <strong>${esc(o.email)}</strong>.</p>`;
+      }
+    } catch {}
+  </script>
+</body>
+</html>

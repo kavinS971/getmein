@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin — GetMeIn</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="/images/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body class="admin">
+  <!-- Login -->
+  <div id="login-view" class="login-wrap hidden">
+    <form class="panel login-card" id="login-form">
+      <img src="/images/logo.png" alt="GetMeIn" style="height:56px;margin:0 auto 10px">
+      <h2 style="text-align:center">Admin login</h2>
+      <div class="field"><label for="l-email">Email</label><input class="input" id="l-email" type="email" autocomplete="username" required></div>
+      <div class="field" style="margin-top:12px"><label for="l-pass">Password</label><input class="input" id="l-pass" type="password" autocomplete="current-password" required></div>
+      <div id="login-error" class="alert alert-error hidden"></div>
+      <button class="btn btn-primary btn-block" style="margin-top:18px">Log in</button>
+    </form>
+  </div>
+
+  <!-- App -->
+  <div id="app-view" class="admin-shell hidden">
+    <aside class="sidebar">
+      <a href="/admin" class="side-logo"><img src="/images/logo.png" alt="GetMeIn"></a>
+      <nav>
+        <button data-tab="dashboard" class="active">📊 Dashboard</button>
+        <button data-tab="orders">📦 Orders <span class="pill" id="todo-pill"></span></button>
+        <button data-tab="products">🧸 Products</button>
+        <button data-tab="categories">🗂️ Categories</button>
+      </nav>
+      <div class="side-foot">
+        <a href="/" target="_blank" rel="noopener">↗ View store</a>
+        <button id="logout">Log out</button>
+      </div>
+    </aside>
+
+    <main class="admin-main">
+      <!-- Dashboard -->
+      <section data-view="dashboard">
+        <h1>Dashboard</h1>
+        <div class="stats" id="stats"></div>
+        <div class="two-col">
+          <div class="panel"><div class="panel-head"><h2>Recent orders</h2><button class="link-arrow" data-goto="orders">All orders →</button></div><div id="recent"></div></div>
+          <div class="panel"><div class="panel-head"><h2>Low stock</h2><button class="link-arrow" data-goto="products">Products →</button></div><div id="low-stock"></div></div>
+        </div>
+      </section>
+
+      <!-- Orders -->
+      <section data-view="orders" class="hidden">
+        <div class="view-head">
+          <h1>Orders</h1>
+          <a class="btn btn-outline btn-sm" id="export">⬇ Export CSV</a>
+        </div>
+        <div class="tabs" id="order-tabs">
+          <button data-status="" class="active">All paid</button>
+          <button data-status="paid">New</button>
+          <button data-status="processing">Processing</button>
+          <button data-status="shipped">Shipped</button>
+          <button data-status="delivered">Delivered</button>
+          <button data-status="cancelled">Cancelled</button>
+          <button data-status="unpaid">Unpaid / failed</button>
+        </div>
+        <input class="input" id="order-search" placeholder="Search by order no., name, phone or email…" style="margin-bottom:16px">
+        <div class="panel table-wrap"><table class="table" id="orders-table"></table></div>
+      </section>
+
+      <!-- Products -->
+      <section data-view="products" class="hidden">
+        <div class="view-head">
+          <h1>Products</h1>
+          <button class="btn btn-primary btn-sm" id="add-product">+ Add product</button>
+        </div>
+        <input class="input" id="product-search" placeholder="Search products…" style="margin-bottom:16px">
+        <div class="panel table-wrap"><table class="table" id="products-table"></table></div>
+      </section>
+
+      <!-- Categories -->
+      <section data-view="categories" class="hidden">
+        <div class="view-head">
+          <h1>Categories</h1>
+          <button class="btn btn-primary btn-sm" id="add-category">+ Add category</button>
+        </div>
+        <div class="panel table-wrap"><table class="table" id="categories-table"></table></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Order dialog -->
+  <dialog id="order-dialog" class="dlg wide">
+    <div id="order-body"></div>
+  </dialog>
+
+  <!-- Product dialog -->
+  <dialog id="product-dialog" class="dlg">
+    <form id="product-form">
+      <div class="dlg-head"><h2 id="product-title">Add product</h2><button type="button" class="x" data-close>✕</button></div>
+      <div class="form-grid">
+        <div class="field full"><label>Name</label><input class="input" name="name" required maxlength="150"></div>
+        <div class="field"><label>Price (₹)</label><input class="input" name="price" type="number" min="1" step="0.01" required></div>
+        <div class="field"><label>MRP (₹) <span class="muted">optional</span></label><input class="input" name="mrp" type="number" min="0" step="0.01"></div>
+        <div class="field"><label>Category</label><select class="select" name="category_id" id="p-category"></select></div>
+        <div class="field"><label>Stock</label><input class="input" name="stock" type="number" min="0" step="1" required></div>
+        <div class="field full"><label>Description</label><textarea class="input" name="description" rows="4"></textarea></div>
+        <div class="field"><label>Image <span class="muted">(JPG/PNG/WEBP, max 3MB)</span></label><input class="input" name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></div>
+        <div class="field"><label>Fallback emoji</label><input class="input" name="emoji" maxlength="8" placeholder="🎁"></div>
+        <div class="field full" id="current-image"></div>
+        <label class="check"><input type="checkbox" name="featured"> Show in Bestsellers</label>
+        <label class="check"><input type="checkbox" name="active" checked> Visible in store</label>
+      </div>
+      <div id="product-error" class="alert alert-error hidden"></div>
+      <div class="dlg-foot">
+        <button type="button" class="btn btn-outline btn-sm danger hidden" id="delete-product">Delete</button>
+        <span style="flex:1"></span>
+        <button type="button" class="btn btn-outline btn-sm" data-close>Cancel</button>
+        <button class="btn btn-primary btn-sm">Save product</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Category dialog -->
+  <dialog id="category-dialog" class="dlg">
+    <form id="category-form">
+      <div class="dlg-head"><h2 id="category-title">Add category</h2><button type="button" class="x" data-close>✕</button></div>
+      <div class="form-grid">
+        <div class="field full"><label>Name</label><input class="input" name="name" required maxlength="80"></div>
+        <div class="field"><label>Emoji icon</label><input class="input" name="emoji" maxlength="8" placeholder="🎁"></div>
+        <div class="field"><label>Card colour</label><input class="input" name="color" type="color" value="#fff1d6" style="height:48px;padding:4px"></div>
+        <div class="field full"><label>Short description</label><input class="input" name="description" maxlength="300"></div>
+        <div class="field"><label>Sort order</label><input class="input" name="sort_order" type="number" step="1" value="0"></div>
+      </div>
+      <div id="category-error" class="alert alert-error hidden"></div>
+      <div class="dlg-foot">
+        <button type="button" class="btn btn-outline btn-sm danger hidden" id="delete-category">Delete</button>
+        <span style="flex:1"></span>
+        <button type="button" class="btn btn-outline btn-sm" data-close>Cancel</button>
+        <button class="btn btn-primary btn-sm">Save category</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/js/common.js"></script>
+  <script src="/admin/admin.js"></script>
+</body>
+</html>

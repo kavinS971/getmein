@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shop all toys & gifts — GetMeIn</title>
+  <meta name="theme-color" content="#14392c">
+  <link rel="icon" href="/images/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header id="site-header"></header>
+  <main class="container">
+    <div class="page-head">
+      <div class="crumbs"><a href="/">Home</a> / <span id="crumb">Shop</span></div>
+      <h1 id="title">All toys &amp; gifts</h1>
+      <p class="muted" id="subtitle">Find something they’ll remember forever.</p>
+    </div>
+
+    <div class="cat-pills" id="cat-pills"></div>
+
+    <div class="shop-layout">
+      <aside class="filters">
+        <h3>Categories</h3>
+        <ul class="filter-list" id="cat-list"></ul>
+      </aside>
+      <section>
+        <div class="toolbar">
+          <strong id="count" class="muted"></strong>
+          <select class="select" id="sort" aria-label="Sort products">
+            <option value="popular">Sort: Popular</option>
+            <option value="newest">Newest first</option>
+            <option value="price_asc">Price: Low to high</option>
+            <option value="price_desc">Price: High to low</option>
+          </select>
+        </div>
+        <div class="product-grid" id="grid"></div>
+      </section>
+    </div>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script src="/js/common.js"></script>
+  <script>
+    (async () => {
+      const params = new URLSearchParams(location.search);
+      const category = params.get('category') || '';
+      const q = params.get('q') || '';
+      const sort = params.get('sort') || 'popular';
+      const sortEl = document.getElementById('sort');
+      sortEl.value = sort;
+      sortEl.addEventListener('change', () => {
+        params.set('sort', sortEl.value);
+        location.search = params.toString();
+      });
+
+      const link = slug => {
+        const p = new URLSearchParams(params);
+        slug ? p.set('category', slug) : p.delete('category');
+        p.delete('q');
+        return '/shop?' + p.toString();
+      };
+
+      const grid = document.getElementById('grid');
+      grid.innerHTML = Array(6).fill('<div class="skeleton"></div>').join('');
+
+      const query = new URLSearchParams({ sort, limit: 200 });
+      if (category) query.set('category', category);
+      if (q) query.set('q', q);
+
+      const [cats, products] = await Promise.all([
+        GMI.api('/api/categories'),
+        GMI.api('/api/products?' + query),
+      ]).catch(() => [[], []]);
+
+      const total = cats.reduce((n, c) => n + c.product_count, 0);
+      document.getElementById('cat-list').innerHTML =
+        `<li><a href="${link('')}" class="${!category ? 'active' : ''}">🛍️ All products <span class="n">${total}</span></a></li>` +
+        cats.map(c => `<li><a href="${link(c.slug)}" class="${c.slug === category ? 'active' : ''}">${GMI.esc(c.emoji)} ${GMI.esc(c.name)} <span class="n">${c.product_count}</span></a></li>`).join('');
+      document.getElementById('cat-pills').innerHTML =
+        `<a href="${link('')}" class="${!category ? 'active' : ''}">All</a>` +
+        cats.map(c => `<a href="${link(c.slug)}" class="${c.slug === category ? 'active' : ''}">${GMI.esc(c.emoji)} ${GMI.esc(c.name)}</a>`).join('');
+
+      const cat = cats.find(c => c.slug === category);
+      if (cat) {
+        document.getElementById('title').textContent = cat.name;
+        document.getElementById('crumb').textContent = cat.name;
+        document.getElementById('subtitle').textContent = cat.description || '';
+        document.title = `${cat.name} — GetMeIn`;
+      }
+      if (q) {
+        document.getElementById('title').textContent = `Results for “${q}”`;
+        document.getElementById('subtitle').textContent = '';
+      }
+
+      document.getElementById('count').textContent = `${products.length} product${products.length === 1 ? '' : 's'}`;
+      if (!products.length) {
+        grid.innerHTML = `<div class="empty" style="grid-column:1/-1"><div class="big">🔍</div><h3>No products found</h3>
+          <p class="muted">Try a different search or browse all categories.</p><a class="btn btn-primary" href="/shop">See all products</a></div>`;
+        return;
+      }
+      GMI.renderProducts(grid, products);
+    })();
+  </script>
+</body>
+</html>
