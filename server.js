@@ -54,8 +54,27 @@ function safeEqual(a, b) {
 }
 const hmac = (secret, data) => crypto.createHmac('sha256', secret).update(data).digest('hex');
 
-function calcShipping(subtotal) {
-  return subtotal >= FREE_SHIPPING_ABOVE ? 0 : SHIPPING_FEE;
+// One parcel per order: charge the highest shipping cost among the items in the cart.
+// Free above FREE_SHIPPING_ABOVE (set it to 0 in .env to always charge shipping).
+function calcShipping(lines, subtotal) {
+  if (FREE_SHIPPING_ABOVE > 0 && subtotal >= FREE_SHIPPING_ABOVE) return 0;
+  return lines.reduce((max, l) => Math.max(max, l.shipping), 0);
+}
+
+const parseList = s => { try { const v = JSON.parse(s || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+
+// Shape a product row for the storefront: decode JSON columns and apply store defaults.
+function shapeProduct(p) {
+  if (!p) return p;
+  const images = parseList(p.images);
+  return {
+    ...p,
+    images,
+    image: images[0] || null,
+    variants: parseList(p.variants),
+    shipping: p.shipping ?? SHIPPING_FEE,
+    gift_wrap: p.gift_wrap ?? GIFT_WRAP_FEE,
+  };
 }
 
 function newOrderNumber() {
@@ -75,7 +94,7 @@ function uniqueSlug(table, base, excludeId = 0) {
 
 function orderWithItems(order) {
   if (!order) return null;
-  order.items = db.prepare('SELECT product_id, name, price, qty FROM order_items WHERE order_id = ?').all(order.id);
+  order.items = db.prepare('SELECT product_id, name, variant, price, qty FROM order_items WHERE order_id = ?').all(order.id);
   return order;
 }
 
@@ -130,7 +149,9 @@ app.get('/api/config', (req, res) => {
 
 app.get('/api/categories', (req, res) => {
   res.json(db.prepare(`
-    SELECT c.*, (SELECT COUNT(*) FROM products p WHERE p.category_id = c.id AND p.active = 1) AS product_count
+    SELECT c.*, (SELECT COUNT(*) FROM products p WHERE p.category_id = c.id AND p.active = 1) AS product_count,
+      (SELECT json_extract(p.images, '$[0]') FROM products p WHERE p.category_id = c.id AND p.active = 1 AND p.images != '[]'
+        ORDER BY p.featured DESC, p.id LIMIT 1) AS cover
     FROM categories c ORDER BY c.sort_order, c.name`).all());
 });
 
@@ -156,11 +177,12 @@ app.get('/api/products', (req, res) => {
   }
   const limit = Math.min(Number(req.query.limit) || 60, 200);
   const rows = db.prepare(`
-    SELECT p.id, p.name, p.slug, p.description, p.price, p.mrp, p.image, p.emoji, p.stock, p.featured,
+    SELECT p.id, p.name, p.slug, p.description, p.price, p.mrp, p.images, p.emoji, p.stock, p.featured,
+           p.variants, p.shipping, p.gift_wrap,
            c.name AS category_name, c.slug AS category_slug, c.color AS category_color
     FROM products p LEFT JOIN categories c ON c.id = p.category_id
     WHERE ${where.join(' AND ')} ORDER BY ${SORTS[sort] || SORTS.popular} LIMIT ?`).all(...params, limit);
-  res.json(rows);
+  res.json(rows.map(shapeProduct));
 });
 
 app.get('/api/products/:slug', (req, res) => {
@@ -169,7 +191,7 @@ app.get('/api/products/:slug', (req, res) => {
     FROM products p LEFT JOIN categories c ON c.id = p.category_id
     WHERE p.slug = ? AND p.active = 1`).get(req.params.slug);
   if (!p) return res.status(404).json({ error: 'Product not found' });
-  res.json(p);
+  res.json(shapeProduct(p));
 });
 
 // Create order + Razorpay order
@@ -197,28 +219,34 @@ app.post('/api/checkout', async (req, res) => {
 
   // Re-price everything on the server — never trust client prices.
   const lines = [];
-  const getProduct = db.prepare('SELECT id, name, price, stock FROM products WHERE id = ? AND active = 1');
+  const perProduct = new Map(); // product id -> total qty across colour options
+  const getProduct = db.prepare('SELECT id, name, price, stock, variants, shipping, gift_wrap FROM products WHERE id = ? AND active = 1');
   for (const it of items) {
     const qty = Number(it.qty);
     if (!Number.isInteger(qty) || qty < 1 || qty > 20) return res.status(400).json({ error: 'Invalid quantity.' });
-    const p = getProduct.get(Number(it.id));
+    const p = shapeProduct(getProduct.get(Number(it.id)));
     if (!p) return res.status(400).json({ error: 'An item in your cart is no longer available.' });
-    if (p.stock < qty) return res.status(400).json({ error: `Only ${p.stock} left of “${p.name}”.` });
-    lines.push({ ...p, qty });
+    const variant = String(it.variant || '').trim();
+    if (p.variants.length && !p.variants.includes(variant)) return res.status(400).json({ error: `Please choose an option for “${p.name}”.` });
+    if (!p.variants.length && variant) return res.status(400).json({ error: `“${p.name}” has no options to choose.` });
+    const totalQty = (perProduct.get(p.id) || 0) + qty;
+    if (p.stock < totalQty) return res.status(400).json({ error: `Only ${p.stock} left of “${p.name}”.` });
+    perProduct.set(p.id, totalQty);
+    lines.push({ ...p, variant, qty });
   }
   const subtotal = lines.reduce((s, l) => s + l.price * l.qty, 0);
-  const shipping = calcShipping(subtotal);
-  const wrap = giftWrap ? GIFT_WRAP_FEE : 0;
+  const shipping = calcShipping(lines, subtotal);
+  const wrap = giftWrap ? lines.reduce((s, l) => s + l.gift_wrap * l.qty, 0) : 0;
   const total = subtotal + shipping + wrap;
 
   const orderNumber = newOrderNumber();
   const orderId = tx(() => {
     const id = db.prepare(`INSERT INTO orders (order_number, customer_name, email, phone, address, city, state, pincode, notes,
-        gift_wrap, subtotal, shipping, total) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        gift_wrap, gift_wrap_fee, subtotal, shipping, total) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(orderNumber, c.name, c.email, c.phone, c.address, c.city, c.state, c.pincode, c.notes,
-        giftWrap ? 1 : 0, subtotal, shipping + wrap, total).lastInsertRowid;
-    const ins = db.prepare('INSERT INTO order_items (order_id, product_id, name, price, qty) VALUES (?, ?, ?, ?, ?)');
-    for (const l of lines) ins.run(id, l.id, l.name, l.price, l.qty);
+        giftWrap ? 1 : 0, wrap, subtotal, shipping, total).lastInsertRowid;
+    const ins = db.prepare('INSERT INTO order_items (order_id, product_id, name, variant, price, qty) VALUES (?, ?, ?, ?, ?, ?)');
+    for (const l of lines) ins.run(id, l.id, l.name, l.variant, l.price, l.qty);
     return id;
   });
 
@@ -257,7 +285,7 @@ app.post('/api/checkout/verify', (req, res) => {
   const paid = orderWithItems(markPaid(order.id, String(razorpay_payment_id)));
   res.json({
     orderNumber: paid.order_number, total: paid.total, subtotal: paid.subtotal, shipping: paid.shipping,
-    name: paid.customer_name, email: paid.email, items: paid.items,
+    giftWrap: paid.gift_wrap_fee, name: paid.customer_name, email: paid.email, items: paid.items,
   });
 });
 
@@ -265,7 +293,7 @@ app.post('/api/checkout/verify', (req, res) => {
 app.get('/api/orders/track', (req, res) => {
   const number = String(req.query.number || '').trim().toUpperCase();
   const phone = String(req.query.phone || '').replace(/\D/g, '').slice(-10);
-  const order = db.prepare(`SELECT id, order_number, customer_name, status, payment_status, subtotal, shipping, total,
+  const order = db.prepare(`SELECT id, order_number, customer_name, status, payment_status, subtotal, shipping, gift_wrap_fee, total,
       tracking_number, courier, city, created_at, updated_at FROM orders WHERE order_number = ? AND phone = ?`).get(number, phone);
   if (!order) return res.status(404).json({ error: 'No order found with those details.' });
   const result = orderWithItems(order);
@@ -367,14 +395,16 @@ app.get('/api/admin/orders', requireAdmin, (req, res) => {
 app.get('/api/admin/orders.csv', requireAdmin, (req, res) => {
   const { where, params } = adminOrderQuery(req);
   const rows = db.prepare(`SELECT * FROM orders ${where} ORDER BY id DESC`).all(...params);
+  const itemsOf = db.prepare('SELECT name, variant, qty FROM order_items WHERE order_id = ?');
+  for (const r of rows) r.items = itemsOf.all(r.id).map(i => `${i.name}${i.variant ? ` (${i.variant})` : ''} x${i.qty}`).join('; ');
   const cols = ['order_number', 'created_at', 'customer_name', 'email', 'phone', 'address', 'city', 'state', 'pincode',
-    'subtotal', 'shipping', 'total', 'status', 'payment_status', 'razorpay_payment_id', 'courier', 'tracking_number', 'notes'];
+    'items', 'subtotal', 'shipping', 'gift_wrap_fee', 'total', 'status', 'payment_status', 'razorpay_payment_id', 'courier', 'tracking_number', 'notes'];
   const cell = v => {
     let s = String(v ?? '');
     if (/^[=+\-@]/.test(s)) s = "'" + s; // prevent spreadsheet formula injection
     return `"${s.replace(/"/g, '""')}"`;
   };
-  const money = new Set(['subtotal', 'shipping', 'total']);
+  const money = new Set(['subtotal', 'shipping', 'gift_wrap_fee', 'total']);
   const csv = [cols.join(','), ...rows.map(r => cols.map(c => cell(money.has(c) ? (r[c] / 100).toFixed(2) : r[c])).join(','))].join('\n');
   res.set('Content-Type', 'text/csv; charset=utf-8');
   res.set('Content-Disposition', `attachment; filename="getmein-orders-${new Date().toISOString().slice(0, 10)}.csv"`);
@@ -405,35 +435,58 @@ app.patch('/api/admin/orders/:id', requireAdmin, (req, res) => {
 const uploadDir = path.join(__dirname, 'public', 'uploads');
 fs.mkdirSync(uploadDir, { recursive: true });
 const IMAGE_TYPES = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' };
+const MAX_IMAGES = 8;
 const upload = multer({
   storage: multer.diskStorage({
     destination: uploadDir,
     filename: (req, file, cb) => cb(null, crypto.randomBytes(12).toString('hex') + IMAGE_TYPES[file.mimetype]),
   }),
-  limits: { fileSize: 3 * 1024 * 1024 },
+  limits: { fileSize: 5 * 1024 * 1024, files: MAX_IMAGES },
   fileFilter: (req, file, cb) => IMAGE_TYPES[file.mimetype]
     ? cb(null, true)
     : cb(Object.assign(new Error('Only JPG, PNG, WEBP or GIF images are allowed.'), { status: 400 })),
 });
+const uploadImages = upload.array('images', MAX_IMAGES);
 
 function removeUpload(imagePath) {
   if (imagePath && imagePath.startsWith('/uploads/')) {
     fs.unlink(path.join(uploadDir, path.basename(imagePath)), () => {});
   }
 }
+const uploadedPaths = req => (req.files || []).map(f => '/uploads/' + f.filename);
+
+// Final photo list from the admin form. `order` is a JSON array whose entries are existing photo paths or
+// "new:N" (the N-th uploaded file). Existing photos left out are dropped; uploads left out go at the end.
+function orderImages(order, existing, added) {
+  if (order === undefined) return [...existing, ...added];
+  const result = [];
+  for (const entry of parseList(order)) {
+    const m = /^new:(\d+)$/.exec(String(entry));
+    const img = m ? added[Number(m[1])] : existing.includes(entry) ? entry : null;
+    if (img && !result.includes(img)) result.push(img);
+  }
+  return [...result, ...added.filter(a => !result.includes(a))];
+}
 
 function productFields(body) {
+  const optionalRupees = v => (v === '' || v == null ? null : rupees(v, NaN));
   const price = rupees(body.price, NaN);
-  const mrp = body.mrp === '' || body.mrp == null ? null : rupees(body.mrp, NaN);
+  const mrp = optionalRupees(body.mrp);
+  const shipping = optionalRupees(body.shipping);
+  const giftWrap = optionalRupees(body.gift_wrap);
   const stock = Number(body.stock ?? 0);
   if (!String(body.name || '').trim()) throw new Error('Product name is required.');
   if (!Number.isFinite(price) || price <= 0) throw new Error('Enter a valid price.');
   if (mrp !== null && (!Number.isFinite(mrp) || mrp < 0)) throw new Error('Enter a valid MRP.');
+  if (shipping !== null && (!Number.isFinite(shipping) || shipping < 0)) throw new Error('Enter a valid shipping cost.');
+  if (giftWrap !== null && (!Number.isFinite(giftWrap) || giftWrap < 0)) throw new Error('Enter a valid gift wrap price.');
   if (!Number.isInteger(stock) || stock < 0) throw new Error('Stock must be a whole number.');
+  const variants = [...new Set(String(body.variants || '').split(',').map(v => v.trim().slice(0, 40)).filter(Boolean))].slice(0, 20);
   return {
     name: String(body.name).trim().slice(0, 150),
     description: String(body.description || '').slice(0, 5000),
-    price, mrp, stock,
+    price, mrp, stock, shipping, gift_wrap: giftWrap,
+    variants: JSON.stringify(variants),
     category_id: body.category_id ? Number(body.category_id) : null,
     emoji: String(body.emoji || '🎁').slice(0, 8),
     featured: body.featured === 'true' || body.featured === '1' || body.featured === true ? 1 : 0,
@@ -441,50 +494,60 @@ function productFields(body) {
   };
 }
 
+const adminProduct = id => {
+  const p = db.prepare('SELECT * FROM products WHERE id = ?').get(id);
+  return p && { ...p, images: parseList(p.images), variants: parseList(p.variants) };
+};
+
 app.get('/api/admin/products', requireAdmin, (req, res) => {
   res.json(db.prepare(`SELECT p.*, c.name AS category_name FROM products p
-                       LEFT JOIN categories c ON c.id = p.category_id ORDER BY p.id DESC`).all());
+                       LEFT JOIN categories c ON c.id = p.category_id ORDER BY p.id DESC`).all()
+    .map(p => ({ ...p, images: parseList(p.images), variants: parseList(p.variants) })));
 });
 
-app.post('/api/admin/products', requireAdmin, upload.single('image'), (req, res) => {
+app.post('/api/admin/products', requireAdmin, uploadImages, (req, res) => {
+  const added = uploadedPaths(req);
   try {
     const f = productFields(req.body);
-    const image = req.file ? '/uploads/' + req.file.filename : null;
-    const id = db.prepare(`INSERT INTO products (name, slug, description, price, mrp, category_id, image, emoji, stock, featured, active)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(f.name, uniqueSlug('products', f.name), f.description, f.price, f.mrp, f.category_id, image, f.emoji, f.stock, f.featured, f.active).lastInsertRowid;
-    res.json(db.prepare('SELECT * FROM products WHERE id = ?').get(id));
+    const images = orderImages(req.body.image_order, [], added);
+    const id = db.prepare(`INSERT INTO products (name, slug, description, price, mrp, category_id, image, images, emoji, stock, featured, active,
+        shipping, gift_wrap, variants) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(f.name, uniqueSlug('products', f.name), f.description, f.price, f.mrp, f.category_id, images[0] || null, JSON.stringify(images),
+        f.emoji, f.stock, f.featured, f.active, f.shipping, f.gift_wrap, f.variants).lastInsertRowid;
+    res.json(adminProduct(id));
   } catch (err) {
-    if (req.file) removeUpload('/uploads/' + req.file.filename);
+    added.forEach(removeUpload);
     res.status(400).json({ error: err.message });
   }
 });
 
-app.put('/api/admin/products/:id', requireAdmin, upload.single('image'), (req, res) => {
+app.put('/api/admin/products/:id', requireAdmin, uploadImages, (req, res) => {
+  const added = uploadedPaths(req);
   const id = Number(req.params.id);
-  const existing = db.prepare('SELECT * FROM products WHERE id = ?').get(id);
-  if (!existing) return res.status(404).json({ error: 'Product not found' });
+  const existing = adminProduct(id);
+  if (!existing) { added.forEach(removeUpload); return res.status(404).json({ error: 'Product not found' }); }
   try {
     const f = productFields(req.body);
-    let image = existing.image;
-    if (req.file) image = '/uploads/' + req.file.filename;
-    else if (req.body.remove_image === 'true') image = null;
+    const images = orderImages(req.body.image_order, existing.images, added);
+    if (images.length > MAX_IMAGES) throw new Error(`A product can have at most ${MAX_IMAGES} photos.`);
     const slug = f.name === existing.name ? existing.slug : uniqueSlug('products', f.name, id);
-    db.prepare(`UPDATE products SET name=?, slug=?, description=?, price=?, mrp=?, category_id=?, image=?, emoji=?, stock=?, featured=?, active=? WHERE id=?`)
-      .run(f.name, slug, f.description, f.price, f.mrp, f.category_id, image, f.emoji, f.stock, f.featured, f.active, id);
-    if (image !== existing.image) removeUpload(existing.image);
-    res.json(db.prepare('SELECT * FROM products WHERE id = ?').get(id));
+    db.prepare(`UPDATE products SET name=?, slug=?, description=?, price=?, mrp=?, category_id=?, image=?, images=?, emoji=?, stock=?,
+        featured=?, active=?, shipping=?, gift_wrap=?, variants=? WHERE id=?`)
+      .run(f.name, slug, f.description, f.price, f.mrp, f.category_id, images[0] || null, JSON.stringify(images), f.emoji, f.stock,
+        f.featured, f.active, f.shipping, f.gift_wrap, f.variants, id);
+    existing.images.filter(img => !images.includes(img)).forEach(removeUpload);
+    res.json(adminProduct(id));
   } catch (err) {
-    if (req.file) removeUpload('/uploads/' + req.file.filename);
+    added.forEach(removeUpload);
     res.status(400).json({ error: err.message });
   }
 });
 
 app.delete('/api/admin/products/:id', requireAdmin, (req, res) => {
-  const p = db.prepare('SELECT * FROM products WHERE id = ?').get(Number(req.params.id));
+  const p = adminProduct(Number(req.params.id));
   if (!p) return res.status(404).json({ error: 'Product not found' });
   db.prepare('DELETE FROM products WHERE id = ?').run(p.id);
-  removeUpload(p.image);
+  p.images.forEach(removeUpload);
   res.json({ ok: true });
 });
 

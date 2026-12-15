@@ -4,15 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GetMeIn — Toys & Gifts | Gift your memories with us!</title>
-  <meta name="description" content="Shop soft toys, educational toys, personalised and photo gifts, hampers and more at GetMeIn. Secure payments, gift wrapping and fast delivery across India.">
+  <meta name="description" content="Shop gift hampers, breathing teddies, cute light toys, panda & Shinchan collections, keychains and photo frames at GetMeIn. Secure payments, gift wrapping and delivery across India.">
   <meta property="og:title" content="GetMeIn — Toys & Gifts">
-  <meta property="og:description" content="Gift your memories with us! Toys, personalised gifts and hampers.">
+  <meta property="og:description" content="Gift your memories with us! Cute toys, lights, keychains, photo frames and hampers.">
   <meta property="og:image" content="/images/logo.png">
-  <meta name="theme-color" content="#14392c">
+  <meta name="theme-color" content="#123528">
   <link rel="icon" href="/images/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..500&family=Manrope:wght@400..800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
@@ -23,38 +23,46 @@
     <section class="hero">
       <div class="container hero-grid">
         <div>
-          <span class="eyebrow">💚 Gift your memories with us!</span>
-          <h1>Toys &amp; gifts that make <span class="hl">hearts smile<svg viewBox="0 0 300 14" preserveAspectRatio="none" aria-hidden="true"><path d="M2 10 Q 75 2 150 8 T 298 6" fill="none" stroke="#a5c82a" stroke-width="5" stroke-linecap="round"/></svg></span></h1>
-          <p class="lead">From cuddly plushies to personalised keepsakes — find the perfect gift for every age, every occasion and every memory worth celebrating.</p>
+          <span class="eyebrow">The gifting studio</span>
+          <h1>Little gifts,<br><em>big memories.</em></h1>
+          <p class="lead">Breathing teddies, glowing panda lamps, keychains and hand-packed hampers — thoughtfully chosen to make someone you love smile.</p>
           <div class="hero-cta">
-            <a href="/shop" class="btn btn-primary">Shop now →</a>
-            <a href="#categories" class="btn btn-outline">Explore categories</a>
+            <a href="/shop" class="btn btn-primary">Shop the collection</a>
+            <a href="/shop?category=gift-hampers" class="btn btn-outline">Explore hampers</a>
           </div>
           <div class="hero-stats">
-            <div><strong>500+</strong><span>Happy gifts</span></div>
+            <div><strong id="stat-products">50+</strong><span>Handpicked gifts</span></div>
+            <div><strong>Gift</strong><span>wrapping available</span></div>
             <div><strong>100%</strong><span>Secure checkout</span></div>
-            <div><strong>🎁</strong><span>Gift wrapping</span></div>
           </div>
         </div>
-        <div class="hero-art" aria-hidden="true">
-          <div class="hero-blob"></div>
-          <div class="hero-center"><span class="big">🐼</span></div>
-          <div class="float f1">🧸</div>
-          <div class="float f2">🎁</div>
-          <div class="float f3">🧩</div>
-          <div class="float f4">🎈</div>
-          <span class="hero-tag">New gifts every week ✨</span>
+        <div class="hero-art" id="hero-art" aria-hidden="true">
+          <div class="ph ph-1"></div>
+          <div class="ph ph-2"></div>
+          <div class="ph ph-3"></div>
+          <svg class="hero-seal" viewBox="0 0 120 120">
+            <defs><path id="seal" d="M60,60 m-46,0 a46,46 0 1,1 92,0 a46,46 0 1,1 -92,0"/></defs>
+            <circle cx="60" cy="60" r="58" fill="#faf7f1"/>
+            <text font-family="Manrope, sans-serif" font-size="10.5" font-weight="700" letter-spacing="3.2" fill="currentColor"><textPath href="#seal">GIFT YOUR MEMORIES · WITH US · </textPath></text>
+            <text x="60" y="68" text-anchor="middle" font-family="Fraunces, serif" font-size="24" font-style="italic" fill="#b8935a">♥</text>
+          </svg>
+          <div class="hero-card">
+            <span class="dot" id="hero-card-icon"></span>
+            <div><strong>Wrapped with love</strong><span>Add gift wrap to any order</span></div>
+          </div>
         </div>
       </div>
     </section>
 
+    <div class="marquee" aria-hidden="true"><div class="marquee-track" id="marquee"></div></div>
+
     <!-- Categories -->
-    <section class="section section-alt" id="categories">
+    <section class="section" id="categories">
       <div class="container">
-        <div class="section-head">
+        <div class="section-head reveal">
           <div>
-            <h2>Shop by category</h2>
-            <p>Something special for everyone you love</p>
+            <span class="eyebrow">Collections</span>
+            <h2>Shop by <em>collection</em></h2>
           </div>
           <a class="link-arrow" href="/shop">View all products →</a>
         </div>
@@ -63,40 +71,60 @@
     </section>
 
     <!-- Bestsellers -->
-    <section class="section">
+    <section class="section section-alt">
       <div class="container">
-        <div class="section-head">
+        <div class="section-head reveal">
           <div>
-            <h2>Bestsellers</h2>
-            <p>Our most-loved toys and gifts right now</p>
+            <span class="eyebrow">Most loved</span>
+            <h2>Our <em>bestsellers</em></h2>
+            <p>The gifts our customers keep coming back for.</p>
           </div>
-          <a class="link-arrow" href="/shop?sort=popular">See more →</a>
+          <a class="link-arrow" href="/shop?sort=popular">Shop bestsellers →</a>
         </div>
         <div class="product-grid" id="featured"></div>
       </div>
     </section>
 
-    <!-- Promo -->
-    <section class="container">
-      <div class="promo">
-        <div class="promo-text">
-          <h2>Turn your memories into <em>gifts</em></h2>
-          <p>Photo frames, custom name plaques, personalised mugs and scrapbooks — tell us your story in the order notes and we’ll craft it with love.</p>
-          <a href="/shop?category=photo-memory-gifts" class="btn btn-lime">Shop memory gifts →</a>
+    <!-- Hamper editorial -->
+    <section class="section">
+      <div class="container">
+        <div class="promo reveal">
+          <div class="promo-text">
+            <span class="eyebrow" style="color:var(--gold-2)">Gift hampers</span>
+            <h2>Hand-packed hampers, <em>made with love</em></h2>
+            <p>Teddies, chocolates, roses, polaroids and little surprises — arranged in a beautiful hamper box, ready to give. Want a photo frame? We’ll collect your photos on WhatsApp after you order.</p>
+            <div class="hero-cta">
+              <a href="/shop?category=gift-hampers" class="btn btn-light">Shop hampers</a>
+              <a href="/shop?category=photo-frames" class="btn btn-ghost-light">Photo frames</a>
+            </div>
+          </div>
+          <div class="promo-art" id="promo-art"></div>
         </div>
-        <div class="promo-art" aria-hidden="true">
-          <div>📸</div><div>💝</div><div>🖼️</div><div>☕</div><div>🪵</div><div>📒</div>
+      </div>
+    </section>
+
+    <!-- Glow collection -->
+    <section class="section dark-section">
+      <div class="container">
+        <div class="section-head reveal">
+          <div>
+            <span class="eyebrow">The glow collection</span>
+            <h2>Soft light, <em>cosy nights</em></h2>
+            <p>Colour-changing panda, bunny and unicorn lamps that make any room feel warm.</p>
+          </div>
+          <a class="link-arrow" href="/shop?category=light-toys">Shop light toys →</a>
         </div>
+        <div class="product-grid" id="glow"></div>
       </div>
     </section>
 
     <!-- New arrivals -->
     <section class="section">
       <div class="container">
-        <div class="section-head">
+        <div class="section-head reveal">
           <div>
-            <h2>New arrivals</h2>
-            <p>Fresh picks just landed in the store</p>
+            <span class="eyebrow">Just in</span>
+            <h2>New <em>arrivals</em></h2>
           </div>
           <a class="link-arrow" href="/shop?sort=newest">Shop new →</a>
         </div>
@@ -105,13 +133,8 @@
     </section>
 
     <!-- Trust -->
-    <section class="container" style="padding-bottom: 40px">
-      <div class="trust">
-        <div><span class="ti">🔒</span><p style="margin:0"><strong>Secure payments</strong><span>UPI, cards &amp; netbanking via Razorpay</span></p></div>
-        <div><span class="ti">🚚</span><p style="margin:0"><strong>Fast delivery</strong><span>Shipped across India</span></p></div>
-        <div><span class="ti">🎀</span><p style="margin:0"><strong>Gift wrapping</strong><span>Add a personal touch at checkout</span></p></div>
-        <div><span class="ti">💬</span><p style="margin:0"><strong>Friendly support</strong><span>We’re here to help you gift</span></p></div>
-      </div>
+    <section class="container" style="padding-bottom:96px">
+      <div class="trust reveal" id="trust"></div>
     </section>
   </main>
 
@@ -120,27 +143,56 @@
   <script src="/js/common.js"></script>
   <script>
     (async () => {
+      const { esc, ICONS } = GMI;
+      const $ = id => document.getElementById(id);
       const skel = n => Array(n).fill('<div class="skeleton"></div>').join('');
-      const featured = document.getElementById('featured');
-      const newest = document.getElementById('newest');
-      featured.innerHTML = newest.innerHTML = skel(4);
+      ['featured', 'newest', 'glow'].forEach(id => { $(id).innerHTML = skel(4); });
 
-      const [cats, top, fresh] = await Promise.all([
+      const words = ['Breathing teddies', 'Glowing lamps', 'Gift hampers', 'Panda collection', 'Photo frames', 'Keychains', 'Gift wrapping'];
+      $('marquee').innerHTML = [...words, ...words, ...words, ...words].map(w => `<span>${w}</span>`).join('');
+      $('hero-card-icon').innerHTML = ICONS.gift;
+      $('trust').innerHTML = [
+        [ICONS.lock, 'Secure payments', 'UPI, cards & netbanking via Razorpay'],
+        [ICONS.truck, 'Delivered across India', 'Carefully packed & tracked'],
+        [ICONS.gift, 'Gift wrapping', 'Add a finishing touch at checkout'],
+        [ICONS.chat, 'Friendly support', 'Personalisation help on WhatsApp'],
+      ].map(([icon, t, s]) => `<div><span class="ti">${icon}</span><p style="margin:0"><strong>${t}</strong><span>${s}</span></p></div>`).join('');
+
+      let [cats, top, fresh, glow, hampers] = await Promise.all([
         GMI.api('/api/categories'),
         GMI.api('/api/products?featured=1&limit=8'),
         GMI.api('/api/products?sort=newest&limit=4'),
-      ]).catch(() => [[], [], []]);
+        GMI.api('/api/products?category=light-toys&sort=price_desc&limit=4'),
+        GMI.api('/api/products?category=gift-hampers&sort=price_desc&limit=3'),
+      ]).catch(() => [[], [], [], [], []]);
+      if (!top.length) top = await GMI.api('/api/products?limit=8').catch(() => []);
+      cats = cats.filter(c => c.product_count > 0);
 
-      document.getElementById('cat-grid').innerHTML = cats.map(c => `
-        <a class="cat-card" href="/shop?category=${encodeURIComponent(c.slug)}" style="background:${GMI.esc(c.color)}">
-          <div class="ico">${GMI.esc(c.emoji)}</div>
-          <h3>${GMI.esc(c.name)}</h3>
-          <span>${c.product_count} item${c.product_count === 1 ? '' : 's'}</span>
+      // Hero photos: bestsellers that have photos
+      const withImg = [...top, ...fresh].filter(p => p.image);
+      document.querySelectorAll('#hero-art .ph').forEach((el, i) => {
+        const p = withImg[i];
+        if (p) el.innerHTML = `<a href="/product?slug=${encodeURIComponent(p.slug)}" tabindex="-1"><img src="${esc(p.image)}" alt=""></a>`;
+      });
+      $('stat-products').textContent = cats.reduce((n, c) => n + c.product_count, 0) + '+';
+
+      $('cat-grid').innerHTML = cats.map((c, i) => `
+        <a class="cat-card reveal" style="transition-delay:${(i % 5) * 60}ms" href="/shop?category=${encodeURIComponent(c.slug)}">
+          ${c.cover ? `<img src="${esc(c.cover)}" alt="" loading="lazy">` : `<span class="ico" style="background:${esc(c.color)}">${esc(c.emoji)}</span>`}
+          <div class="cat-info"><h3>${esc(c.name)}</h3><span>${c.product_count} item${c.product_count === 1 ? '' : 's'}</span></div>
         </a>`).join('');
 
-      GMI.renderProducts(featured, top);
-      GMI.renderProducts(newest, fresh);
-      if (!top.length) featured.innerHTML = '<p class="muted">Products coming soon!</p>';
+      const h = hampers.filter(p => p.image);
+      if (h.length) {
+        $('promo-art').innerHTML = `<img src="${esc(h[0].image)}" alt="${esc(h[0].name)}" loading="lazy">
+          ${h[1] ? `<div class="ph-small"><img src="${esc(h[1].image)}" alt="" loading="lazy"></div>` : ''}`;
+      }
+
+      GMI.renderProducts($('featured'), top);
+      GMI.renderProducts($('newest'), fresh);
+      GMI.renderProducts($('glow'), glow);
+      if (!top.length) $('featured').innerHTML = '<p class="muted">Products coming soon!</p>';
+      GMI.reveal();
     })();
   </script>
 </body>

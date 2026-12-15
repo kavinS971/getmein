@@ -8,7 +8,8 @@
   };
   const fmtDate = s => new Date(s.replace(' ', 'T') + 'Z').toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
   const statusBadge = s => `<span class="status s-${esc(s)}">${esc(STATUS_LABEL[s] || s)}</span>`;
-  const thumb = p => `<div class="thumb" style="background:${esc(GMI.bg(p))}">${p.image ? `<img src="${esc(p.image)}" alt="">` : esc(p.emoji || '🎁')}</div>`;
+  const thumb = p => `<div class="thumb" style="background:${esc(GMI.bg(p))}">${p.images?.[0] ? `<img src="${esc(p.images[0])}" alt="">` : esc(p.emoji || '🎁')}</div>`;
+  const rupeeInput = v => (v == null ? '' : v / 100);
 
   let categories = [];
   let products = [];
@@ -145,9 +146,10 @@
       </div>
       <table class="table" style="margin-top:16px">
         <thead><tr><th>Item</th><th class="num">Price</th><th class="num">Qty</th><th class="num">Amount</th></tr></thead>
-        <tbody>${o.items.map(i => `<tr><td>${esc(i.name)}</td><td class="num">${money(i.price)}</td><td class="num">${i.qty}</td><td class="num">${money(i.price * i.qty)}</td></tr>`).join('')}
+        <tbody>${o.items.map(i => `<tr><td>${esc(i.name)}${i.variant ? ` <span class="status s-processing">${esc(i.variant)}</span>` : ''}</td><td class="num">${money(i.price)}</td><td class="num">${i.qty}</td><td class="num">${money(i.price * i.qty)}</td></tr>`).join('')}
           <tr><td colspan="3">Subtotal</td><td class="num">${money(o.subtotal)}</td></tr>
-          <tr><td colspan="3">Shipping${o.gift_wrap ? ' + gift wrap 🎀' : ''}</td><td class="num">${money(o.shipping)}</td></tr>
+          <tr><td colspan="3">Shipping${o.gift_wrap && !o.gift_wrap_fee ? ' + gift wrap 🎀' : ''}</td><td class="num">${money(o.shipping)}</td></tr>
+          ${o.gift_wrap_fee ? `<tr><td colspan="3"><strong>Gift wrap every item 🎀</strong></td><td class="num">${money(o.gift_wrap_fee)}</td></tr>` : ''}
           <tr><td colspan="3"><strong>Total</strong></td><td class="num"><strong>${money(o.total)}</strong></td></tr>
         </tbody>
       </table>
@@ -186,8 +188,12 @@
   // ---------- Products ----------
   async function loadCategoriesList() {
     categories = await call('/api/admin/categories');
-    $('p-category').innerHTML = '<option value="">— No category —</option>' +
-      categories.map(c => `<option value="${c.id}">${esc(c.emoji)} ${esc(c.name)}</option>`).join('');
+    const opts = categories.map(c => `<option value="${c.id}">${esc(c.emoji)} ${esc(c.name)}</option>`).join('');
+    $('p-category').innerHTML = '<option value="">— No category —</option>' + opts;
+    const filter = $('product-cat-filter');
+    const current = filter.value;
+    filter.innerHTML = '<option value="">All categories</option>' + opts;
+    filter.value = current;
   }
 
   async function loadProducts() {
@@ -195,29 +201,80 @@
     renderProducts();
   }
   $('product-search').addEventListener('input', renderProducts);
+  $('product-cat-filter').addEventListener('change', renderProducts);
+  $('no-photo-filter').addEventListener('change', renderProducts);
 
   function renderProducts() {
     const term = $('product-search').value.trim().toLowerCase();
-    const list = products.filter(p => !term || p.name.toLowerCase().includes(term));
+    const cat = Number($('product-cat-filter').value) || 0;
+    const noPhoto = $('no-photo-filter').checked;
+    const missing = products.filter(p => !p.images.length).length;
+    $('no-photo-count').textContent = missing || '';
+    const list = products.filter(p => (!term || p.name.toLowerCase().includes(term))
+      && (!cat || p.category_id === cat) && (!noPhoto || !p.images.length));
     $('products-table').innerHTML = `
-      <thead><tr><th></th><th>Product</th><th>Category</th><th class="num">Price</th><th class="num">Stock</th><th>Bestseller</th><th>Visible</th></tr></thead>
+      <thead><tr><th></th><th>Product</th><th>Category</th><th class="num">Price</th><th class="num">Shipping</th><th class="num">Stock</th><th>Bestseller</th><th>Visible</th></tr></thead>
       <tbody>${list.length ? list.map(p => `
         <tr class="click" data-product="${p.id}">
           <td style="width:60px">${thumb(p)}</td>
-          <td><strong>${esc(p.name)}</strong></td>
+          <td><strong>${esc(p.name)}</strong>${p.images.length ? ` <span class="muted">· ${p.images.length} 📷</span>` : '<span class="no-photo">No photo</span>'}
+            ${p.variants.length ? `<br><span class="muted">${esc(p.variants.join(', '))}</span>` : ''}</td>
           <td>${esc(p.category_name || '—')}</td>
           <td class="num">${money(p.price)}${p.mrp > p.price ? `<br><span class="mrp">${money(p.mrp)}</span>` : ''}</td>
+          <td class="num">${p.shipping == null ? '<span class="muted">default</span>' : money(p.shipping)}</td>
           <td class="num"><strong style="color:${p.stock === 0 ? 'var(--danger)' : p.stock <= 5 ? '#c77a00' : 'inherit'}">${p.stock}</strong></td>
           <td>${p.featured ? '<span class="yes">★ Yes</span>' : '<span class="no">—</span>'}</td>
           <td>${p.active ? '<span class="yes">● Live</span>' : '<span class="no">Hidden</span>'}</td>
-        </tr>`).join('') : '<tr><td colspan="7" class="empty-row">No products yet. Click “Add product”.</td></tr>'}
+        </tr>`).join('') : '<tr><td colspan="8" class="empty-row">No products found.</td></tr>'}
       </tbody>`;
     $('products-table').querySelectorAll('[data-product]').forEach(r =>
       r.addEventListener('click', () => openProduct(products.find(p => p.id === Number(r.dataset.product)))));
   }
 
+  // ----- Photo manager: existing photos ({src}) and new uploads ({file, url}) in display order -----
+  const MAX_PHOTOS = 8;
+  let photos = [];
+  function setPhotos(list) {
+    photos.forEach(ph => ph.file && URL.revokeObjectURL(ph.url));
+    photos = list;
+    renderPhotos();
+  }
+  function renderPhotos() {
+    $('photo-grid').innerHTML = photos.map((ph, i) => `
+      <div class="photo ${i ? '' : 'cover'}">
+        <img src="${esc(ph.file ? ph.url : ph.src)}" alt="">
+        ${i === 0 ? '<span class="tag">Cover</span>' : ph.file ? '<span class="tag new">New</span>' : ''}
+        <div class="acts">
+          <button type="button" data-move="${i}" data-dir="-1" title="Move left" ${i === 0 ? 'disabled' : ''}>◀</button>
+          <button type="button" data-remove="${i}" title="Remove photo">✕</button>
+          <button type="button" data-move="${i}" data-dir="1" title="Move right" ${i === photos.length - 1 ? 'disabled' : ''}>▶</button>
+        </div>
+      </div>`).join('');
+  }
+  $('photo-grid').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.remove) {
+      const [gone] = photos.splice(Number(b.dataset.remove), 1);
+      if (gone.file) URL.revokeObjectURL(gone.url);
+    } else if (b.dataset.move) {
+      const i = Number(b.dataset.move), j = i + Number(b.dataset.dir);
+      [photos[i], photos[j]] = [photos[j], photos[i]];
+    }
+    renderPhotos();
+  });
+  $('p-images').addEventListener('change', e => {
+    const files = [...e.target.files];
+    e.target.value = '';
+    const room = MAX_PHOTOS - photos.length;
+    if (files.length > room) alert(`A product can have up to ${MAX_PHOTOS} photos. ${room ? `Only the first ${room} were added.` : ''}`);
+    photos.push(...files.slice(0, Math.max(room, 0)).map(file => ({ file, url: URL.createObjectURL(file) })));
+    renderPhotos();
+  });
+
   let editingProduct = null;
   $('add-product').addEventListener('click', () => openProduct(null));
+  $('product-dialog').addEventListener('close', () => setPhotos([]));
 
   function openProduct(p) {
     editingProduct = p;
@@ -226,24 +283,24 @@
     $('product-error').classList.add('hidden');
     $('product-title').textContent = p ? 'Edit product' : 'Add product';
     $('delete-product').classList.toggle('hidden', !p);
-    $('current-image').innerHTML = '';
     if (p) {
       f.elements.name.value = p.name;
       f.price.value = p.price / 100;
       f.mrp.value = p.mrp ? p.mrp / 100 : '';
       f.category_id.value = p.category_id || '';
       f.stock.value = p.stock;
+      f.shipping.value = rupeeInput(p.shipping);
+      f.gift_wrap.value = rupeeInput(p.gift_wrap);
+      f.variants.value = p.variants.join(', ');
       f.description.value = p.description;
       f.emoji.value = p.emoji || '';
       f.featured.checked = !!p.featured;
       f.active.checked = !!p.active;
-      if (p.image) {
-        $('current-image').innerHTML = `<div style="display:flex;gap:12px;align-items:center">${thumb(p)}
-          <label class="check"><input type="checkbox" name="remove_image"> Remove current image</label></div>`;
-      }
+      setPhotos(p.images.map(src => ({ src })));
     } else {
       f.stock.value = 10;
       f.active.checked = true;
+      setPhotos([]);
     }
     $('product-dialog').showModal();
   }
@@ -254,8 +311,17 @@
     const fd = new FormData(f);
     fd.set('featured', f.featured.checked);
     fd.set('active', f.active.checked);
-    fd.set('remove_image', !!f.remove_image?.checked);
-    if (!f.image.files.length) fd.delete('image');
+    fd.delete('images');
+    let n = 0;
+    const order = photos.map(ph => {
+      if (!ph.file) return ph.src;
+      fd.append('images', ph.file);
+      return `new:${n++}`;
+    });
+    fd.set('image_order', JSON.stringify(order));
+    const btn = f.querySelector('.dlg-foot .btn-primary');
+    btn.disabled = true;
+    btn.textContent = n ? 'Uploading photos…' : 'Saving…';
     try {
       await call(editingProduct ? `/api/admin/products/${editingProduct.id}` : '/api/admin/products',
         { method: editingProduct ? 'PUT' : 'POST', body: fd });
@@ -264,6 +330,9 @@
     } catch (ex) {
       $('product-error').textContent = ex.message;
       $('product-error').classList.remove('hidden');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Save product';
     }
   });
 

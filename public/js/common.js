@@ -20,23 +20,30 @@ const GMI = (() => {
   }
 
   let configPromise;
-  const config = () => (configPromise ||= api('/api/config').catch(() => ({ store: {}, freeShippingAbove: 49900, shippingFee: 4900, giftWrapFee: 3000 })));
+  const config = () => (configPromise ||= api('/api/config').catch(() => ({ store: {}, freeShippingAbove: 0, shippingFee: 4900, giftWrapFee: 1000 })));
 
   // ---------- Cart ----------
   const KEY = 'gmi_cart_v1';
+  // Each cart line is one product + one option (colour/size), identified by `key`.
+  const lineKey = (id, variant) => `${id}|${variant || ''}`;
   const cart = {
-    get() { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } },
+    get() {
+      try { return (JSON.parse(localStorage.getItem(KEY)) || []).map(i => ({ ...i, variant: i.variant || '', key: lineKey(i.id, i.variant) })); }
+      catch { return []; }
+    },
     save(items) { localStorage.setItem(KEY, JSON.stringify(items)); updateCount(); },
-    add(p, qty = 1) {
+    add(p, qty = 1, variant = '') {
       const items = cart.get();
-      const found = items.find(i => i.id === p.id);
-      const max = Math.min(p.stock ?? 20, 20);
+      const key = lineKey(p.id, variant);
+      const found = items.find(i => i.key === key);
+      const inCart = items.filter(i => i.id === p.id && i.key !== key).reduce((n, i) => n + i.qty, 0);
+      const max = Math.max(0, Math.min((p.stock ?? 20) - inCart, 20));
       if (found) found.qty = Math.min(found.qty + qty, max);
-      else items.push({ id: p.id, slug: p.slug, name: p.name, price: p.price, image: p.image, emoji: p.emoji, color: bg(p), qty: Math.min(qty, max) });
+      else if (max > 0) items.push({ id: p.id, key, variant, slug: p.slug, name: p.name, price: p.price, image: p.image, emoji: p.emoji, color: bg(p), qty: Math.min(qty, max) });
       cart.save(items);
     },
-    setQty(id, qty) { cart.save(cart.get().map(i => (i.id === id ? { ...i, qty } : i)).filter(i => i.qty > 0)); },
-    remove(id) { cart.save(cart.get().filter(i => i.id !== id)); },
+    setQty(key, qty) { cart.save(cart.get().map(i => (i.key === key ? { ...i, qty } : i)).filter(i => i.qty > 0)); },
+    remove(key) { cart.save(cart.get().filter(i => i.key !== key)); },
     clear() { cart.save([]); },
     count() { return cart.get().reduce((n, i) => n + i.qty, 0); },
   };
@@ -60,11 +67,11 @@ const GMI = (() => {
     toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
   }
 
-  function addToCart(p, qty = 1) {
+  function addToCart(p, qty = 1, variant = '') {
     if (p.stock <= 0) return toast('Sorry, this item is out of stock');
-    cart.add(p, qty);
+    cart.add(p, qty, variant);
     updateCount(true);
-    toast(`Added to cart 🎉 <a href="/cart">View cart →</a>`);
+    toast(`Added to cart <a href="/cart">View cart</a>`);
   }
 
   // ---------- Rendering ----------
@@ -75,20 +82,25 @@ const GMI = (() => {
   function productCard(p) {
     const off = discount(p.price, p.mrp);
     const out = p.stock <= 0;
+    const url = `/product?slug=${encodeURIComponent(p.slug)}`;
+    const alt = p.images?.[1];
     return `<article class="card">
-      <a class="card-media" href="/product?slug=${encodeURIComponent(p.slug)}" style="background:${esc(bg(p))}">
+      <a class="card-media" href="${url}">
         ${media(p)}
-        ${off ? `<span class="badge lime">${off}% OFF</span>` : ''}
+        ${alt ? `<img class="alt" src="${esc(alt)}" alt="" loading="lazy">` : ''}
+        ${off ? `<span class="badge lime">${off}% off</span>` : ''}
         ${out ? '<span class="badge right">Sold out</span>' : p.stock <= 5 ? `<span class="badge right">Only ${p.stock} left</span>` : ''}
       </a>
+      ${out ? '' : `<div class="quick-add">${p.variants?.length
+        ? `<a class="btn" href="${url}">Choose option</a>`
+        : `<button class="btn" data-add="${p.id}" aria-label="Add ${esc(p.name)} to cart">Add to cart</button>`}</div>`}
       <div class="card-body">
         ${p.category_name ? `<span class="card-cat">${esc(p.category_name)}</span>` : ''}
-        <a class="card-title" href="/product?slug=${encodeURIComponent(p.slug)}">${esc(p.name)}</a>
+        <a class="card-title" href="${url}">${esc(p.name)}</a>
         <div class="price-row">
           <span class="price">${money(p.price)}</span>
           ${off ? `<span class="mrp">${money(p.mrp)}</span>` : ''}
         </div>
-        <button class="btn btn-primary btn-sm btn-block" data-add="${p.id}" ${out ? 'disabled' : ''}>${out ? 'Sold out' : 'Add to cart'}</button>
       </div>
     </article>`;
   }
@@ -100,10 +112,19 @@ const GMI = (() => {
     });
   }
 
+  // Line icons (24px, stroke = currentColor)
+  const svg = (d, size = 22) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const ICONS = {
-    search: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
-    cart: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l-1 13H7L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>',
-    menu: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+    search: svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
+    cart: svg('<path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>'),
+    menu: svg('<path d="M4 7h16M4 12h16M4 17h10"/>', 26),
+    truck: svg('<path d="M3 6h11v10H3zM14 9h4l3 3v4h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>'),
+    gift: svg('<path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13"/><path d="M12 7S10.5 3 8 3.5 7.5 7 12 7Zm0 0s1.5-4 4-3.5S16.5 7 12 7Z"/>'),
+    lock: svg('<rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>'),
+    heart: svg('<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10Z"/>'),
+    chat: svg('<path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8M8 13h5"/>'),
+    pen: svg('<path d="M4 20l4-1 11-11-3-3L5 16l-1 4Z"/><path d="M14 6l3 3"/>'),
+    sparkle: svg('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>'),
   };
 
   function renderChrome() {
@@ -113,26 +134,39 @@ const GMI = (() => {
     if (header) {
       header.className = 'site-header';
       header.innerHTML = `
-        <div class="topbar" id="topbar">🎁 Gift wrapping available · Secure payments via Razorpay</div>
+        <div class="topbar" id="topbar">Gift wrapping available &nbsp;·&nbsp; Secure payments via Razorpay</div>
         <div class="container nav">
-          <a class="brand" href="/" aria-label="GetMeIn home"><img src="/images/logo.png" alt="GetMeIn — Gift your memories with us!"></a>
-          <form class="search" action="/shop" role="search">
-            <input name="q" value="${esc(q)}" placeholder="Search toys & gifts…" aria-label="Search products">
-            <button aria-label="Search">${ICONS.search}</button>
-          </form>
+          <button class="icon-btn menu-toggle" aria-label="Menu" aria-expanded="false">${ICONS.menu}</button>
           <nav class="nav-links" id="nav-links">
-            <a href="/" class="${path === '/' || path === '/index' ? 'active' : ''}">Home</a>
-            <a href="/shop" class="${path === '/shop' ? 'active' : ''}">Shop</a>
-            <a href="/#categories">Categories</a>
+            <a href="/shop" class="${path === '/shop' ? 'active' : ''}">Shop all</a>
+            <a href="/shop?category=gift-hampers">Hampers</a>
+            <a href="/#categories">Collections</a>
             <a href="/track" class="${path === '/track' ? 'active' : ''}">Track order</a>
           </nav>
-          <a class="cart-btn" href="/cart" aria-label="Cart">${ICONS.cart}<span class="cart-count" id="cart-count"></span></a>
-          <button class="menu-toggle" aria-label="Menu" aria-expanded="false">${ICONS.menu}</button>
+          <a class="brand" href="/" aria-label="GetMeIn home"><img src="/images/logo.png" alt="GetMeIn — Gift your memories with us!"></a>
+          <div class="nav-actions">
+            <button class="icon-btn" id="search-toggle" aria-label="Search" aria-expanded="${q ? 'true' : 'false'}">${ICONS.search}</button>
+            <a class="cart-btn" href="/cart" aria-label="Cart">${ICONS.cart}<span class="cart-count" id="cart-count"></span></a>
+          </div>
+        </div>
+        <div class="search-panel ${q ? 'open' : ''}" id="search-panel">
+          <div class="container">
+            <form class="search" action="/shop" role="search">
+              <input name="q" value="${esc(q)}" placeholder="Search for teddies, lamps, hampers…" aria-label="Search products">
+              <button aria-label="Search">${ICONS.search}</button>
+            </form>
+          </div>
         </div>`;
       const toggle = header.querySelector('.menu-toggle');
       toggle.addEventListener('click', () => {
         const open = header.querySelector('#nav-links').classList.toggle('open');
         toggle.setAttribute('aria-expanded', open);
+      });
+      const st = header.querySelector('#search-toggle');
+      st.addEventListener('click', () => {
+        const open = header.querySelector('#search-panel').classList.toggle('open');
+        st.setAttribute('aria-expanded', open);
+        if (open) header.querySelector('.search input').focus();
       });
     }
 
@@ -144,25 +178,27 @@ const GMI = (() => {
           <div class="footer-grid">
             <div>
               <a href="/" class="footer-logo"><img src="/images/logo.png" alt="GetMeIn"></a>
-              <p>Toys and thoughtful gifts that turn everyday moments into memories. Gift your memories with us!</p>
+              <p class="footer-tag">Gift your memories with us.</p>
+              <p style="max-width:320px;margin:0">Handpicked toys, glowing lamps, keychains and hampers — wrapped with care and delivered across India.</p>
             </div>
             <div><h4>Shop</h4><ul>
               <li><a href="/shop">All products</a></li>
+              <li><a href="/shop?category=gift-hampers">Gift hampers</a></li>
               <li><a href="/shop?sort=newest">New arrivals</a></li>
-              <li><a href="/#categories">Categories</a></li>
-              <li><a href="/track">Track your order</a></li>
+              <li><a href="/#categories">Collections</a></li>
             </ul></div>
             <div><h4>Help</h4><ul>
+              <li><a href="/track">Track your order</a></li>
               <li><a href="/policies#shipping">Shipping policy</a></li>
               <li><a href="/policies#refunds">Returns &amp; refunds</a></li>
               <li><a href="/policies#terms">Terms &amp; conditions</a></li>
               <li><a href="/policies#privacy">Privacy policy</a></li>
             </ul></div>
-            <div><h4>Contact us</h4><ul id="footer-contact"><li><a href="/policies#contact">Contact details</a></li></ul></div>
+            <div><h4>Contact</h4><ul id="footer-contact"><li><a href="/policies#contact">Contact details</a></li></ul></div>
           </div>
           <div class="footer-bottom">
             <span>© ${new Date().getFullYear()} GetMeIn · getmein.shop</span>
-            <span class="pay-badges">Secure payments: <span>UPI</span><span>Cards</span><span>NetBanking</span><span>Wallets</span></span>
+            <span class="pay-badges">Secure payments <span>UPI</span><span>Cards</span><span>NetBanking</span><span>Wallets</span></span>
           </div>
         </div>`;
     }
@@ -170,21 +206,32 @@ const GMI = (() => {
     updateCount();
     config().then(cfg => {
       const tb = document.getElementById('topbar');
-      if (tb && cfg.freeShippingAbove) tb.textContent = `🚚 Free shipping on orders above ${money(cfg.freeShippingAbove)} · 🎁 Gift wrapping available`;
+      if (tb && cfg.freeShippingAbove > 0) tb.innerHTML = `Free shipping on orders above ${money(cfg.freeShippingAbove)} &nbsp;·&nbsp; Gift wrapping available`;
       const fc = document.getElementById('footer-contact');
       if (fc && cfg.store) {
         const s = cfg.store;
-        fc.innerHTML = [
-          s.email && `<li><a href="mailto:${esc(s.email)}">✉️ ${esc(s.email)}</a></li>`,
-          s.phone && `<li><a href="tel:${esc(s.phone)}">📞 ${esc(s.phone)}</a></li>`,
-          s.address && `<li>📍 ${esc(s.address)}</li>`,
-        ].filter(Boolean).join('');
+        const items = [
+          s.email && `<li><a href="mailto:${esc(s.email)}">${esc(s.email)}</a></li>`,
+          s.phone && `<li><a href="tel:${esc(s.phone)}">${esc(s.phone)}</a></li>`,
+          s.address && `<li>${esc(s.address)}</li>`,
+        ].filter(Boolean);
+        if (items.length) fc.innerHTML = items.join('');
       }
     });
   }
 
-  window.addEventListener('storage', e => e.key === KEY && updateCount());
-  document.addEventListener('DOMContentLoaded', renderChrome);
+  // Fade elements with .reveal in as they scroll into view
+  function reveal(root = document) {
+    const els = root.querySelectorAll('.reveal:not(.in)');
+    if (!('IntersectionObserver' in window)) return els.forEach(e => e.classList.add('in'));
+    const io = new IntersectionObserver(entries => entries.forEach(en => {
+      if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
+    }), { rootMargin: '0px 0px -8% 0px' });
+    els.forEach(e => io.observe(e));
+  }
 
-  return { esc, money, discount, bg, api, config, cart, toast, addToCart, media, productCard, renderProducts, updateCount };
+  window.addEventListener('storage', e => e.key === KEY && updateCount());
+  document.addEventListener('DOMContentLoaded', () => { renderChrome(); reveal(); });
+
+  return { esc, money, discount, bg, api, config, cart, toast, addToCart, media, productCard, renderProducts, updateCount, ICONS, reveal };
 })();

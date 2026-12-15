@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Order confirmed — GetMeIn</title>
-  <meta name="theme-color" content="#14392c">
+  <meta name="theme-color" content="#123528">
   <meta name="robots" content="noindex">
   <link rel="icon" href="/images/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..500&family=Manrope:wght@400..800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
@@ -43,8 +43,9 @@
         const el = document.getElementById('details');
         el.classList.remove('hidden');
         el.innerHTML = `<h2>Order summary</h2>
-          ${o.items.map(i => `<div class="sum-row"><span>${esc(i.name)} × ${i.qty}</span><strong>${money(i.price * i.qty)}</strong></div>`).join('')}
-          <div class="sum-row"><span>Shipping &amp; extras</span><strong>${o.shipping ? money(o.shipping) : 'FREE'}</strong></div>
+          ${o.items.map(i => `<div class="sum-row"><span>${esc(i.name)}${i.variant ? ` (${esc(i.variant)})` : ''} × ${i.qty}</span><strong>${money(i.price * i.qty)}</strong></div>`).join('')}
+          <div class="sum-row"><span>Shipping</span><strong>${o.shipping ? money(o.shipping) : 'FREE'}</strong></div>
+          ${o.giftWrap ? `<div class="sum-row"><span>Gift wrap 🎀</span><strong>${money(o.giftWrap)}</strong></div>` : ''}
           <div class="sum-row total"><span>Total paid</span><span>${money(o.total)}</span></div>
           <p class="muted" style="margin:12px 0 0">A confirmation will be sent to <strong>${esc(o.email)}</strong>.</p>`;
       }
