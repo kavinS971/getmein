@@ -37,9 +37,8 @@
           </div>
         </div>
         <div class="hero-art" id="hero-art" aria-hidden="true">
-          <div class="ph ph-1"></div>
-          <div class="ph ph-2"></div>
-          <div class="ph ph-3"></div>
+          <a class="ph ph-1" href="/shop?category=light-toys" tabindex="-1"><img src="/images/hero-1.jpg" alt="" fetchpriority="high"></a>
+          <a class="ph ph-2" href="/shop?category=gift-hampers" tabindex="-1"><img src="/images/hero-2.jpg" alt=""></a>
           <svg class="hero-seal" viewBox="0 0 120 120">
             <defs><path id="seal" d="M60,60 m-46,0 a46,46 0 1,1 92,0 a46,46 0 1,1 -92,0"/></defs>
             <circle cx="60" cy="60" r="58" fill="#faf7f1"/>
@@ -168,12 +167,6 @@
       if (!top.length) top = await GMI.api('/api/products?limit=8').catch(() => []);
       cats = cats.filter(c => c.product_count > 0);
 
-      // Hero photos: bestsellers that have photos
-      const withImg = [...top, ...fresh].filter(p => p.image);
-      document.querySelectorAll('#hero-art .ph').forEach((el, i) => {
-        const p = withImg[i];
-        if (p) el.innerHTML = `<a href="/product?slug=${encodeURIComponent(p.slug)}" tabindex="-1"><img src="${esc(p.image)}" alt=""></a>`;
-      });
       $('stat-products').textContent = cats.reduce((n, c) => n + c.product_count, 0) + '+';
 
       $('cat-grid').innerHTML = cats.map((c, i) => `

@@ -118,7 +118,9 @@
           if (Object.keys(live).length && !p) { warn = 'No longer available — please remove'; problems = true; }
           else if (p && p.stock < qtyOf(i.id)) { warn = p.stock ? `Only ${p.stock} in stock` : 'Out of stock'; problems = true; }
           else if (p && p.variants.length && !p.variants.includes(i.variant)) { warn = 'This option is no longer available — please remove'; problems = true; }
-          const max = Math.min((p?.stock ?? 20) - (qtyOf(i.id) - i.qty), 20);
+          const max = Math.min((p?.stock ?? GMI.MAX_QTY) - (qtyOf(i.id) - i.qty), GMI.MAX_QTY);
+          const min = p?.min_qty || i.min_qty || 1;
+          if (!warn && p && qtyOf(i.id) < min) { warn = `Minimum order is ${min}`; problems = true; }
           return `<div class="cart-item">
             <a class="cart-thumb" href="/product?slug=${encodeURIComponent(i.slug)}" style="background:${esc(i.color || '#fff0d1')}">
               ${i.image ? `<img src="${esc(i.image)}" alt="">` : esc(i.emoji || '🎁')}
@@ -131,7 +133,7 @@
             </div>
             <div class="right">
               <div class="qty">
-                <button type="button" data-dec="${esc(i.key)}" aria-label="Decrease">−</button>
+                <button type="button" data-dec="${esc(i.key)}" data-min="${min}" aria-label="Decrease">−</button>
                 <input value="${i.qty}" readonly aria-label="Quantity">
                 <button type="button" data-inc="${esc(i.key)}" data-max="${max}" aria-label="Increase">+</button>
               </div>
@@ -171,7 +173,11 @@
         if (!b) return;
         const items = cart.get();
         if (b.dataset.rm) cart.remove(b.dataset.rm);
-        if (b.dataset.dec) { const i = items.find(x => x.key === b.dataset.dec); cart.setQty(i.key, i.qty - 1); }
+        if (b.dataset.dec) {
+          const i = items.find(x => x.key === b.dataset.dec);
+          const min = Number(b.dataset.min) || 1;
+          cart.setQty(i.key, i.qty - 1 < min ? 0 : i.qty - 1); // below the minimum → remove the line
+        }
         if (b.dataset.inc) { const i = items.find(x => x.key === b.dataset.inc); cart.setQty(i.key, Math.max(i.qty, Math.min(i.qty + 1, Number(b.dataset.max)))); }
         render();
       });

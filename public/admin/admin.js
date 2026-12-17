@@ -292,6 +292,7 @@
       f.shipping.value = rupeeInput(p.shipping);
       f.gift_wrap.value = rupeeInput(p.gift_wrap);
       f.variants.value = p.variants.join(', ');
+      f.min_qty.value = p.min_qty || 1;
       f.description.value = p.description;
       f.emoji.value = p.emoji || '';
       f.featured.checked = !!p.featured;
@@ -299,6 +300,7 @@
       setPhotos(p.images.map(src => ({ src })));
     } else {
       f.stock.value = 10;
+      f.min_qty.value = 1;
       f.active.checked = true;
       setPhotos([]);
     }

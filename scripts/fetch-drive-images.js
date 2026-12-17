@@ -2,10 +2,11 @@
 //
 //   node scripts/fetch-drive-images.js                       # links from seed/products.csv
 //   node scripts/fetch-drive-images.js <google-sheet-url>    # links from the live sheet
-//   add --force to replace photos on products that already have some
+//   add --force to replace all photos with the sheet's photos
 //
-// Products that already have photos (e.g. uploaded in admin) are skipped unless --force is given.
-// The Drive files must be shared as "Anyone with the link".
+// Only Drive photos a product doesn't have yet are downloaded and added after its existing photos,
+// so running it again after adding a 2nd/3rd photo link in the sheet just adds the new ones.
+// Photos uploaded in admin are kept (unless --force). Drive files must be shared as "Anyone with the link".
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -48,32 +49,44 @@ async function main() {
   const { db } = require('../db');
   fs.mkdirSync(UPLOADS, { recursive: true });
   const { products } = rowsToProducts(csv);
-  const find = db.prepare('SELECT id, name, images FROM products WHERE lower(name) = lower(?)');
-  const save = db.prepare('UPDATE products SET images = ?, image = ? WHERE id = ?');
+  const find = db.prepare('SELECT id, name, images, drive_ids FROM products WHERE lower(name) = lower(?)');
+  const save = db.prepare('UPDATE products SET images = ?, image = ?, drive_ids = ? WHERE id = ?');
+  const list = s => { try { const v = JSON.parse(s || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
 
-  const jobs = products.map(p => ({ p, row: find.get(p.name) }))
-    .filter(({ p, row }) => row && p.driveIds.length && (force || JSON.parse(row.images || '[]').length === 0));
-  console.log(`Downloading photos for ${jobs.length} product(s)…`);
+  const jobs = [];
+  for (const p of products) {
+    const row = find.get(p.name);
+    if (!row || !p.driveIds.length) continue;
+    const images = list(row.images);
+    let done = list(row.drive_ids);
+    // Photos downloaded before drive_ids existed: assume the first N links are already there.
+    if (!done.length && images.length) done = p.driveIds.slice(0, images.length);
+    const todo = force ? p.driveIds : p.driveIds.filter(id => !done.includes(id));
+    if (todo.length) jobs.push({ p, row, images: force ? [] : images, done: force ? [] : done, todo });
+  }
+  console.log(`Downloading ${jobs.reduce((n, j) => n + j.todo.length, 0)} photo(s) for ${jobs.length} product(s)…`);
 
   let done = 0, failed = 0;
   const queue = [...jobs];
   async function worker() {
     for (let job = queue.shift(); job; job = queue.shift()) {
       const imgs = [];
-      for (const id of job.p.driveIds) {
+      const ids = [];
+      for (const id of job.todo) {
+        if (job.images.length + imgs.length >= 8) break; // max photos per product
         const img = await download(id);
-        if (img) imgs.push(img); else failed++;
+        if (img) { imgs.push(img); ids.push(id); } else failed++;
       }
       if (!imgs.length) { console.log(`  ! ${job.p.name}: no photo could be downloaded`); continue; }
-      const old = JSON.parse(job.row.images || '[]');
-      save.run(JSON.stringify(imgs), imgs[0], job.row.id);
-      if (force) old.forEach(o => o.startsWith('/uploads/') && fs.rm(path.join(UPLOADS, path.basename(o)), { force: true }, () => {}));
+      const all = [...job.images, ...imgs];
+      save.run(JSON.stringify(all), all[0], JSON.stringify([...job.done, ...ids]), job.row.id);
+      if (force) list(job.row.images).forEach(o => o.startsWith('/uploads/') && fs.rm(path.join(UPLOADS, path.basename(o)), { force: true }, () => {}));
       done++;
-      console.log(`  ✓ ${job.p.name} (${imgs.length})`);
+      console.log(`  ✓ ${job.p.name} (+${imgs.length})`);
     }
   }
   await Promise.all(Array.from({ length: 4 }, worker));
-  console.log(`Done: ${done} product(s) got photos${failed ? `, ${failed} photo(s) failed` : ''}.`);
+  console.log(`Done: ${done} product(s) got new photos${failed ? `, ${failed} photo(s) failed` : ''}.`);
 }
 
 main().catch(err => { console.error(err.message); process.exit(1); });

@@ -24,6 +24,7 @@ const GMI = (() => {
 
   // ---------- Cart ----------
   const KEY = 'gmi_cart_v1';
+  const MAX_QTY = 50; // same as the server's per-line limit
   // Each cart line is one product + one option (colour/size), identified by `key`.
   const lineKey = (id, variant) => `${id}|${variant || ''}`;
   const cart = {
@@ -37,9 +38,10 @@ const GMI = (() => {
       const key = lineKey(p.id, variant);
       const found = items.find(i => i.key === key);
       const inCart = items.filter(i => i.id === p.id && i.key !== key).reduce((n, i) => n + i.qty, 0);
-      const max = Math.max(0, Math.min((p.stock ?? 20) - inCart, 20));
+      const max = Math.max(0, Math.min((p.stock ?? MAX_QTY) - inCart, MAX_QTY));
+      const min = p.min_qty || 1;
       if (found) found.qty = Math.min(found.qty + qty, max);
-      else if (max > 0) items.push({ id: p.id, key, variant, slug: p.slug, name: p.name, price: p.price, image: p.image, emoji: p.emoji, color: bg(p), qty: Math.min(qty, max) });
+      else if (max >= min) items.push({ id: p.id, key, variant, slug: p.slug, name: p.name, price: p.price, image: p.image, emoji: p.emoji, color: bg(p), min_qty: min, qty: Math.min(Math.max(qty, min), max) });
       cart.save(items);
     },
     setQty(key, qty) { cart.save(cart.get().map(i => (i.key === key ? { ...i, qty } : i)).filter(i => i.qty > 0)); },
@@ -67,8 +69,8 @@ const GMI = (() => {
     toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
   }
 
-  function addToCart(p, qty = 1, variant = '') {
-    if (p.stock <= 0) return toast('Sorry, this item is out of stock');
+  function addToCart(p, qty = p.min_qty || 1, variant = '') {
+    if (p.stock <= 0 || p.stock < (p.min_qty || 1)) return toast('Sorry, this item is out of stock');
     cart.add(p, qty, variant);
     updateCount(true);
     toast(`Added to cart <a href="/cart">View cart</a>`);
@@ -233,5 +235,5 @@ const GMI = (() => {
   window.addEventListener('storage', e => e.key === KEY && updateCount());
   document.addEventListener('DOMContentLoaded', () => { renderChrome(); reveal(); });
 
-  return { esc, money, discount, bg, api, config, cart, toast, addToCart, media, productCard, renderProducts, updateCount, ICONS, reveal };
+  return { esc, money, discount, bg, api, config, cart, toast, addToCart, media, productCard, renderProducts, updateCount, ICONS, reveal, MAX_QTY };
 })();

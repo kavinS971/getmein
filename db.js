@@ -102,6 +102,8 @@ addColumn('products', 'images', "TEXT NOT NULL DEFAULT '[]'");   // JSON array o
 addColumn('products', 'variants', "TEXT NOT NULL DEFAULT '[]'"); // JSON array of option names (colours, sizes)
 addColumn('products', 'shipping', 'INTEGER');                   // paise; NULL = store default
 addColumn('products', 'gift_wrap', 'INTEGER');                  // paise; NULL = store default
+addColumn('products', 'min_qty', 'INTEGER NOT NULL DEFAULT 1');     // smallest quantity a customer can order
+addColumn('products', 'drive_ids', "TEXT NOT NULL DEFAULT '[]'"); // Google Drive photo ids already downloaded
 addColumn('order_items', 'variant', "TEXT NOT NULL DEFAULT ''");
 addColumn('orders', 'gift_wrap_fee', 'INTEGER NOT NULL DEFAULT 0');
 // Older rows kept a single image in `image`; copy it into `images`.

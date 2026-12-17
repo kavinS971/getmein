@@ -26,7 +26,9 @@ npm run import -- seed/products.csv --reset                                  # a
 - Products are matched by name. Re-importing updates name, description, price, category, shipping cost, gift wrap price and colour options.
 - **Photos, stock, Bestseller and Visible are never overwritten** by an import, so photos added in the admin panel are safe. Stock from the sheet is only used for new products.
 - Category names are tidied (e.g. `keychain` → Keychains, `Hamper` → Gift Hampers). Rows with an empty category get one from the list in `scripts/import-products.js`. Edit `CATEGORY_ALIASES`, `CATEGORY_FOR_BLANK` and `CATEGORY_STYLE` there to change this.
-- Rows without a stock number get 10.
+- Rows without a stock number get 25 (made-to-order photo items get more; see `STOCK_FOR_BLANK`).
+- Product descriptions written in `DESCRIPTIONS` (in the script) are used instead of the sheet's text; an empty description cell never wipes an existing one.
+- Minimum order quantity (e.g. Photo Polaroid = 5) is set in `MIN_QTY`, or per product in admin.
 
 ### Product photos from Google Drive
 
@@ -36,7 +38,7 @@ npm run images -- "<google-sheet-url>"           # use the links in the live she
 npm run images -- --force                        # replace existing photos with the sheet's photos
 ```
 
-Downloads each product's Drive photos (resized to 1400px by Google) into `public/uploads/` and attaches them. The Drive files must be shared as "Anyone with the link". Photos uploaded in admin are left alone unless you pass `--force`. `public/uploads/` is not in git, so **run this once on the server** after importing.
+Downloads each product's Drive photos (resized to 1400px by Google) into `public/uploads/` and attaches them. It only fetches photos a product doesn't have yet, so after adding a 2nd or 3rd photo link in the sheet, running it again just adds the new ones. The Drive files must be shared as "Anyone with the link". Photos uploaded in admin are kept unless you pass `--force`. `public/uploads/` is not in git, so **run this once on the server** after importing.
 
 ## Shipping, gift wrap and options
 

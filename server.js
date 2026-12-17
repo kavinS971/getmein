@@ -17,7 +17,8 @@ const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'admin@getmein.shop').toLowerCas
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 const rupees = (v, d) => Math.round(Number(v ?? d) * 100);
-const FREE_SHIPPING_ABOVE = rupees(process.env.FREE_SHIPPING_ABOVE, 499);
+const FREE_SHIPPING_ABOVE = rupees(process.env.FREE_SHIPPING_ABOVE, 2499);
+const MAX_QTY = 50; // per cart line
 const SHIPPING_FEE = rupees(process.env.SHIPPING_FEE, 49);
 const GIFT_WRAP_FEE = rupees(process.env.GIFT_WRAP_FEE, 30);
 const STORE = {
@@ -74,6 +75,8 @@ function shapeProduct(p) {
     variants: parseList(p.variants),
     shipping: p.shipping ?? SHIPPING_FEE,
     gift_wrap: p.gift_wrap ?? GIFT_WRAP_FEE,
+    min_qty: Math.max(1, p.min_qty || 1),
+    drive_ids: undefined,
   };
 }
 
@@ -144,6 +147,7 @@ app.get('/api/config', (req, res) => {
     shippingFee: SHIPPING_FEE,
     giftWrapFee: GIFT_WRAP_FEE,
     paymentsEnabled: !!razorpay,
+    maxQty: MAX_QTY,
   });
 });
 
@@ -178,7 +182,7 @@ app.get('/api/products', (req, res) => {
   const limit = Math.min(Number(req.query.limit) || 60, 200);
   const rows = db.prepare(`
     SELECT p.id, p.name, p.slug, p.description, p.price, p.mrp, p.images, p.emoji, p.stock, p.featured,
-           p.variants, p.shipping, p.gift_wrap,
+           p.variants, p.shipping, p.gift_wrap, p.min_qty,
            c.name AS category_name, c.slug AS category_slug, c.color AS category_color
     FROM products p LEFT JOIN categories c ON c.id = p.category_id
     WHERE ${where.join(' AND ')} ORDER BY ${SORTS[sort] || SORTS.popular} LIMIT ?`).all(...params, limit);
@@ -220,10 +224,10 @@ app.post('/api/checkout', async (req, res) => {
   // Re-price everything on the server — never trust client prices.
   const lines = [];
   const perProduct = new Map(); // product id -> total qty across colour options
-  const getProduct = db.prepare('SELECT id, name, price, stock, variants, shipping, gift_wrap FROM products WHERE id = ? AND active = 1');
+  const getProduct = db.prepare('SELECT id, name, price, stock, variants, shipping, gift_wrap, min_qty FROM products WHERE id = ? AND active = 1');
   for (const it of items) {
     const qty = Number(it.qty);
-    if (!Number.isInteger(qty) || qty < 1 || qty > 20) return res.status(400).json({ error: 'Invalid quantity.' });
+    if (!Number.isInteger(qty) || qty < 1 || qty > MAX_QTY) return res.status(400).json({ error: 'Invalid quantity.' });
     const p = shapeProduct(getProduct.get(Number(it.id)));
     if (!p) return res.status(400).json({ error: 'An item in your cart is no longer available.' });
     const variant = String(it.variant || '').trim();
@@ -233,6 +237,9 @@ app.post('/api/checkout', async (req, res) => {
     if (p.stock < totalQty) return res.status(400).json({ error: `Only ${p.stock} left of “${p.name}”.` });
     perProduct.set(p.id, totalQty);
     lines.push({ ...p, variant, qty });
+  }
+  for (const l of lines) {
+    if (perProduct.get(l.id) < l.min_qty) return res.status(400).json({ error: `Minimum order for “${l.name}” is ${l.min_qty}.` });
   }
   const subtotal = lines.reduce((s, l) => s + l.price * l.qty, 0);
   const shipping = calcShipping(lines, subtotal);
@@ -475,7 +482,9 @@ function productFields(body) {
   const shipping = optionalRupees(body.shipping);
   const giftWrap = optionalRupees(body.gift_wrap);
   const stock = Number(body.stock ?? 0);
+  const minQty = body.min_qty === '' || body.min_qty == null ? 1 : Number(body.min_qty);
   if (!String(body.name || '').trim()) throw new Error('Product name is required.');
+  if (!Number.isInteger(minQty) || minQty < 1 || minQty > MAX_QTY) throw new Error(`Minimum quantity must be a whole number from 1 to ${MAX_QTY}.`);
   if (!Number.isFinite(price) || price <= 0) throw new Error('Enter a valid price.');
   if (mrp !== null && (!Number.isFinite(mrp) || mrp < 0)) throw new Error('Enter a valid MRP.');
   if (shipping !== null && (!Number.isFinite(shipping) || shipping < 0)) throw new Error('Enter a valid shipping cost.');
@@ -485,7 +494,7 @@ function productFields(body) {
   return {
     name: String(body.name).trim().slice(0, 150),
     description: String(body.description || '').slice(0, 5000),
-    price, mrp, stock, shipping, gift_wrap: giftWrap,
+    price, mrp, stock, shipping, gift_wrap: giftWrap, min_qty: minQty,
     variants: JSON.stringify(variants),
     category_id: body.category_id ? Number(body.category_id) : null,
     emoji: String(body.emoji || '🎁').slice(0, 8),
@@ -511,9 +520,9 @@ app.post('/api/admin/products', requireAdmin, uploadImages, (req, res) => {
     const f = productFields(req.body);
     const images = orderImages(req.body.image_order, [], added);
     const id = db.prepare(`INSERT INTO products (name, slug, description, price, mrp, category_id, image, images, emoji, stock, featured, active,
-        shipping, gift_wrap, variants) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        shipping, gift_wrap, variants, min_qty) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(f.name, uniqueSlug('products', f.name), f.description, f.price, f.mrp, f.category_id, images[0] || null, JSON.stringify(images),
-        f.emoji, f.stock, f.featured, f.active, f.shipping, f.gift_wrap, f.variants).lastInsertRowid;
+        f.emoji, f.stock, f.featured, f.active, f.shipping, f.gift_wrap, f.variants, f.min_qty).lastInsertRowid;
     res.json(adminProduct(id));
   } catch (err) {
     added.forEach(removeUpload);
@@ -532,9 +541,9 @@ app.put('/api/admin/products/:id', requireAdmin, uploadImages, (req, res) => {
     if (images.length > MAX_IMAGES) throw new Error(`A product can have at most ${MAX_IMAGES} photos.`);
     const slug = f.name === existing.name ? existing.slug : uniqueSlug('products', f.name, id);
     db.prepare(`UPDATE products SET name=?, slug=?, description=?, price=?, mrp=?, category_id=?, image=?, images=?, emoji=?, stock=?,
-        featured=?, active=?, shipping=?, gift_wrap=?, variants=? WHERE id=?`)
+        featured=?, active=?, shipping=?, gift_wrap=?, variants=?, min_qty=? WHERE id=?`)
       .run(f.name, slug, f.description, f.price, f.mrp, f.category_id, images[0] || null, JSON.stringify(images), f.emoji, f.stock,
-        f.featured, f.active, f.shipping, f.gift_wrap, f.variants, id);
+        f.featured, f.active, f.shipping, f.gift_wrap, f.variants, f.min_qty, id);
     existing.images.filter(img => !images.includes(img)).forEach(removeUpload);
     res.json(adminProduct(id));
   } catch (err) {

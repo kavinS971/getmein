@@ -48,7 +48,8 @@
       const stockLabel = p.stock <= 0 ? '<span class="stock out">Out of stock</span>'
         : p.stock <= 5 ? `<span class="stock low">Only ${p.stock} left — order soon</span>`
         : '<span class="stock in">In stock, ready to ship</span>';
-      const maxQty = Math.min(p.stock, 20);
+      const minQty = p.min_qty || 1;
+      const maxQty = Math.min(p.stock, GMI.MAX_QTY);
       const images = p.images || [];
       const I = GMI.ICONS;
 
@@ -68,7 +69,7 @@
               <span class="price">${money(p.price)}</span>
               ${off ? `<span class="mrp">${money(p.mrp)}</span><span class="off">${off}% off</span>` : ''}
             </div>
-            <p class="pdp-sub">Inclusive of all taxes · Shipping calculated at checkout</p>
+            <p class="pdp-sub">Inclusive of all taxes · Shipping calculated at checkout${minQty > 1 ? ` · <strong>Minimum order: ${minQty}</strong>` : ''}</p>
             ${stockLabel}
             <hr class="pdp-divider">
             ${p.variants?.length ? `<div class="variants" role="radiogroup" aria-label="Choose an option">
@@ -79,7 +80,7 @@
             <div class="pdp-actions">
               <div class="qty">
                 <button type="button" data-q="-1" aria-label="Decrease">−</button>
-                <input id="qty" type="number" value="1" min="1" max="${maxQty}" aria-label="Quantity">
+                <input id="qty" type="number" value="${minQty}" min="${minQty}" max="${maxQty}" aria-label="Quantity">
                 <button type="button" data-q="1" aria-label="Increase">+</button>
               </div>
               <button class="btn btn-outline" id="add" ${p.stock <= 0 ? 'disabled' : ''}>Add to cart</button>
@@ -121,7 +122,7 @@
       };
 
       const qtyEl = document.getElementById('qty');
-      const clamp = v => Math.max(1, Math.min(maxQty || 1, Number(v) || 1));
+      const clamp = v => Math.max(minQty, Math.min(Math.max(maxQty, minQty), Number(v) || minQty));
       root.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => { qtyEl.value = clamp(Number(qtyEl.value) + Number(b.dataset.q)); }));
       qtyEl.addEventListener('change', () => { qtyEl.value = clamp(qtyEl.value); });
       document.getElementById('add').addEventListener('click', () => { if (!needsVariant()) GMI.addToCart(p, clamp(qtyEl.value), variant); });
