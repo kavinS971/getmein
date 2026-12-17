@@ -100,3 +100,8 @@ body.admin { background: #f4f6f1; }
 .photo .acts button { background: none; border: 0; color: #fff; cursor: pointer; padding: 3px 7px; font-size: .9rem; }
 .photo .acts button:disabled { opacity: .3; cursor: default; }
 .filter-row .pill { margin-left: 4px; background: #c77a00; }
+
+/* Install as app */
+.install-box { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); text-align: center; }
+.install-hint { font-size: .85rem; color: var(--muted); margin: 0; }
+.install-box .btn + .install-hint { margin-top: 8px; }

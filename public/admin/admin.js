@@ -410,3 +410,40 @@
 
   boot();
 })();
+
+// ---------- Install as an app ----------
+(function installApp() {
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.register('/admin/sw.js', { scope: '/admin/' }).catch(() => {});
+
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (standalone) return;
+
+  const box = document.getElementById('install-box');
+  const btn = document.getElementById('install-btn');
+  const iosHint = document.getElementById('install-ios');
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+  if (isIOS) {
+    btn.classList.add('hidden');
+    iosHint.classList.remove('hidden');
+    box.classList.remove('hidden');
+    return;
+  }
+
+  let deferred = null;
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    deferred = e;
+    box.classList.remove('hidden');
+  });
+  btn.addEventListener('click', async () => {
+    if (!deferred) return;
+    deferred.prompt();
+    await deferred.userChoice;
+    deferred = null;
+    box.classList.add('hidden');
+  });
+  window.addEventListener('appinstalled', () => box.classList.add('hidden'));
+})();
