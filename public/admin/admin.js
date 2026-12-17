@@ -61,6 +61,7 @@
     document.querySelectorAll('.sidebar nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
     document.querySelectorAll('[data-view]').forEach(s => s.classList.toggle('hidden', s.dataset.view !== tab));
     history.replaceState(null, '', '#' + tab);
+    window.scrollTo(0, 0);
     ({ dashboard: loadDashboard, orders: loadOrders, products: loadProducts, categories: loadCategories })[tab]();
   }
   document.querySelectorAll('.sidebar nav button').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
@@ -71,11 +72,21 @@
   async function loadDashboard() {
     const s = await call('/api/admin/stats');
     $('todo-pill').textContent = s.toFulfil || '';
+    const h = new Date().getHours();
+    $('greet').textContent = (h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening') + ' · ' +
+      new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' });
+    const SI = {
+      rupee: '<svg viewBox="0 0 24 24"><path d="M6 4h12M6 9h12M14 20 7 13h3a4.5 4.5 0 0 0 0-9"/></svg>',
+      box: '<svg viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>',
+      clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+      bag: '<svg viewBox="0 0 24 24"><path d="M6 7h12l1 14H5L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>',
+    };
     $('stats').innerHTML = `
-      <div class="stat accent"><span>Total revenue</span><strong>${money(s.revenue)}</strong></div>
-      <div class="stat"><span>Orders to fulfil</span><strong>${s.toFulfil}</strong></div>
-      <div class="stat"><span>Orders today</span><strong>${s.todayOrders}</strong></div>
-      <div class="stat"><span>Paid orders / products</span><strong>${s.paidOrders} / ${s.products}</strong></div>`;
+      <div class="stat accent"><i class="si">${SI.rupee}</i><span>Total revenue</span><strong>${money(s.revenue)}</strong></div>
+      <div class="stat"${s.toFulfil ? ' data-goto-tab="orders"' : ''}><i class="si warn">${SI.box}</i><span>To fulfil</span><strong>${s.toFulfil}</strong></div>
+      <div class="stat"><i class="si">${SI.clock}</i><span>Orders today</span><strong>${s.todayOrders}</strong></div>
+      <div class="stat"><i class="si">${SI.bag}</i><span>Paid orders · Products</span><strong>${s.paidOrders} · ${s.products}</strong></div>`;
+    $('stats').querySelectorAll('[data-goto-tab]').forEach(el => el.addEventListener('click', () => switchTab(el.dataset.gotoTab)));
     $('recent').innerHTML = s.recent.length ? `<table class="table"><tbody>${s.recent.map(o => `
       <tr class="click" data-order="${o.id}">
         <td><strong>${esc(o.order_number)}</strong><br><span class="muted">${esc(o.customer_name)}</span></td>

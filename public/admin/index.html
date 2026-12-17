@@ -7,7 +7,7 @@
   <meta name="robots" content="noindex, nofollow">
   <link rel="icon" href="/admin/icons/icon-192.png">
   <link rel="manifest" href="/admin/manifest.webmanifest">
-  <meta name="theme-color" content="#123528">
+  <meta name="theme-color" content="#faf7f1">
   <link rel="apple-touch-icon" href="/admin/icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -23,8 +23,9 @@
   <!-- Login -->
   <div id="login-view" class="login-wrap hidden">
     <form class="panel login-card" id="login-form">
-      <img src="/images/logo.png" alt="GetMeIn" style="height:56px;margin:0 auto 10px">
-      <h2 style="text-align:center">Admin login</h2>
+      <div class="login-brand"><img src="/images/logo.png" alt="GetMeIn"></div>
+      <h2 class="login-title">Welcome back</h2>
+      <p class="login-sub">Sign in to manage your store</p>
       <div class="field"><label for="l-email">Email</label><input class="input" id="l-email" type="email" autocomplete="username" required></div>
       <div class="field" style="margin-top:12px"><label for="l-pass">Password</label><input class="input" id="l-pass" type="password" autocomplete="current-password" required></div>
       <div id="login-error" class="alert alert-error hidden"></div>
@@ -41,21 +42,21 @@
     <aside class="sidebar">
       <a href="/admin" class="side-logo"><img src="/images/logo.png" alt="GetMeIn"></a>
       <nav>
-        <button data-tab="dashboard" class="active"><span class="ic">📊</span><span class="lb">Dashboard</span></button>
-        <button data-tab="orders"><span class="ic">📦</span><span class="lb">Orders</span> <span class="pill" id="todo-pill"></span></button>
-        <button data-tab="products"><span class="ic">🧸</span><span class="lb">Products</span></button>
-        <button data-tab="categories"><span class="ic">🗂️</span><span class="lb">Categories</span></button>
+        <button data-tab="dashboard" class="active"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="9" rx="2"/><rect x="13.5" y="3" width="7.5" height="5.5" rx="2"/><rect x="13.5" y="11.5" width="7.5" height="9.5" rx="2"/><rect x="3" y="15" width="7.5" height="6" rx="2"/></svg></span><span class="lb">Dashboard</span></button>
+        <button data-tab="orders"><span class="ic"><svg viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span><span class="lb">Orders</span> <span class="pill" id="todo-pill"></span></button>
+        <button data-tab="products"><span class="ic"><svg viewBox="0 0 24 24"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></span><span class="lb">Products</span></button>
+        <button data-tab="categories"><span class="ic"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg></span><span class="lb">Categories</span></button>
       </nav>
       <div class="side-foot">
-        <a href="/" target="_blank" rel="noopener"><span class="ic">↗</span><span class="lb">View store</span></a>
-        <button id="logout"><span class="ic">⎋</span><span class="lb">Log out</span></button>
+        <a href="/" target="_blank" rel="noopener" aria-label="View store"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 9.5 5.5 4h13L20 9.5M4 9.5V20h16V9.5M4 9.5c0 1.4 1.1 2.5 2.7 2.5S9.3 10.9 9.3 9.5c0 1.4 1.2 2.5 2.7 2.5s2.7-1.1 2.7-2.5c0 1.4 1.2 2.5 2.6 2.5S20 10.9 20 9.5M9.5 20v-5h5v5"/></svg></span><span class="lb">View store</span></a>
+        <button id="logout" aria-label="Log out"><span class="ic"><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/></svg></span><span class="lb">Log out</span></button>
       </div>
     </aside>
 
     <main class="admin-main">
       <!-- Dashboard -->
       <section data-view="dashboard">
-        <h1>Dashboard</h1>
+        <div class="page-head"><span class="eyebrow-sm" id="greet"></span><h1>Dashboard</h1></div>
         <div class="stats" id="stats"></div>
         <div class="two-col">
           <div class="panel"><div class="panel-head"><h2>Recent orders</h2><button class="link-arrow" data-goto="orders">All orders →</button></div><div id="recent"></div></div>
@@ -86,7 +87,7 @@
       <section data-view="products" class="hidden">
         <div class="view-head">
           <h1>Products</h1>
-          <button class="btn btn-primary btn-sm" id="add-product">+ Add product</button>
+          <button class="btn btn-primary btn-sm" id="add-product"><span class="fab-plus">+</span><span class="fab-label"> Add product</span></button>
         </div>
         <div class="filter-row">
           <input class="input" id="product-search" placeholder="Search products…">
@@ -100,7 +101,7 @@
       <section data-view="categories" class="hidden">
         <div class="view-head">
           <h1>Categories</h1>
-          <button class="btn btn-primary btn-sm" id="add-category">+ Add category</button>
+          <button class="btn btn-primary btn-sm" id="add-category"><span class="fab-plus">+</span><span class="fab-label"> Add category</span></button>
         </div>
         <div class="panel table-wrap"><table class="table" id="categories-table"></table></div>
       </section>
