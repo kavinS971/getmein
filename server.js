@@ -606,7 +606,14 @@ app.delete('/api/admin/categories/:id', requireAdmin, (req, res) => {
 });
 
 // ---------------- Static site ----------------
-app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'], maxAge: IS_PROD ? '1h' : 0 }));
+// Pages, CSS and JS are revalidated on every visit so updates show at once; images may be cached for an hour.
+app.use(express.static(path.join(__dirname, 'public'), {
+  extensions: ['html'],
+  maxAge: IS_PROD ? '1h' : 0,
+  setHeaders(res, file) {
+    if (/\.(html|css|js)$/i.test(file)) res.setHeader('Cache-Control', 'no-cache');
+  },
+}));
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 app.use((req, res) => res.status(404).sendFile(path.join(__dirname, 'public', '404.html')));
