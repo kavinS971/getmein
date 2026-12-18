@@ -115,6 +115,37 @@ function markPaid(orderId, paymentId) {
   });
 }
 
+// Ask Razorpay whether an order was really paid. This catches payments whose browser
+// confirmation never reached us (UPI app switch, lost connection, closed tab).
+async function syncPayment(order) {
+  if (!razorpay || !order?.razorpay_order_id || order.payment_status === 'paid') return order;
+  const { items = [] } = await razorpay.orders.fetchPayments(order.razorpay_order_id);
+  const payment = items.find(p => p.status === 'captured' && p.currency === 'INR'
+    && Number(p.amount) >= order.total && !Number(p.amount_refunded));
+  if (!payment) return order;
+  console.log(`Payment ${payment.id} confirmed with Razorpay for order ${order.order_number}`);
+  return markPaid(order.id, payment.id);
+}
+
+let syncing = false;
+async function syncUnpaidOrders(days) {
+  if (!razorpay || syncing) return;
+  syncing = true;
+  try {
+    const orders = db.prepare(`SELECT * FROM orders WHERE payment_status != 'paid' AND razorpay_order_id IS NOT NULL
+      AND created_at > datetime('now', ?) ORDER BY id DESC`).all(`-${days} days`);
+    for (const order of orders) {
+      try { await syncPayment(order); }
+      catch (err) { console.error(`Payment check failed for ${order.order_number}:`, err?.error || err); }
+    }
+  } finally { syncing = false; }
+}
+
+const receipt = o => ({
+  orderNumber: o.order_number, total: o.total, subtotal: o.subtotal, shipping: o.shipping,
+  giftWrap: o.gift_wrap_fee, name: o.customer_name, email: o.email, items: o.items,
+});
+
 // ---------------- Razorpay webhook (needs raw body, so it comes before express.json) ----------------
 app.post('/api/razorpay/webhook', express.raw({ type: '*/*', limit: '1mb' }), (req, res) => {
   if (!RZP_WEBHOOK_SECRET) return res.status(503).json({ error: 'Webhook secret not configured' });
@@ -128,7 +159,7 @@ app.post('/api/razorpay/webhook', express.raw({ type: '*/*', limit: '1mb' }), (r
   const rzpOrderId = payment?.order_id || event.payload?.order?.entity?.id;
   const order = rzpOrderId && db.prepare('SELECT * FROM orders WHERE razorpay_order_id = ?').get(rzpOrderId);
   if (order) {
-    if ((event.event === 'payment.captured' || event.event === 'order.paid') && payment && payment.amount === order.total) {
+    if ((event.event === 'payment.captured' || event.event === 'order.paid') && payment && payment.amount >= order.total) {
       markPaid(order.id, payment.id);
     } else if (event.event === 'payment.failed' && order.payment_status !== 'paid') {
       db.prepare(`UPDATE orders SET payment_status = 'failed', updated_at = datetime('now') WHERE id = ?`).run(order.id);
@@ -285,15 +316,31 @@ app.post('/api/checkout/verify', (req, res) => {
   const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body || {};
   if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) return res.status(400).json({ error: 'Missing payment details.' });
   const expected = hmac(RZP_KEY_SECRET, `${razorpay_order_id}|${razorpay_payment_id}`);
-  if (!safeEqual(expected, razorpay_signature)) return res.status(400).json({ error: 'Payment verification failed.' });
+  if (!safeEqual(expected, razorpay_signature)) {
+    console.error(`Payment signature mismatch for ${String(razorpay_order_id).slice(0, 40)}`);
+    return res.status(400).json({ error: 'Payment verification failed.' });
+  }
 
   const order = db.prepare('SELECT id FROM orders WHERE razorpay_order_id = ?').get(String(razorpay_order_id));
   if (!order) return res.status(404).json({ error: 'Order not found.' });
   const paid = orderWithItems(markPaid(order.id, String(razorpay_payment_id)));
-  res.json({
-    orderNumber: paid.order_number, total: paid.total, subtotal: paid.subtotal, shipping: paid.shipping,
-    giftWrap: paid.gift_wrap_fee, name: paid.customer_name, email: paid.email, items: paid.items,
-  });
+  res.json(receipt(paid));
+});
+
+// Fallback when the browser could not verify: check the order's payment with Razorpay.
+app.post('/api/checkout/confirm', async (req, res) => {
+  const { orderNumber, razorpayOrderId } = req.body || {};
+  const order = db.prepare('SELECT * FROM orders WHERE order_number = ? AND razorpay_order_id = ?')
+    .get(String(orderNumber || ''), String(razorpayOrderId || ''));
+  if (!order) return res.status(404).json({ error: 'Order not found.' });
+  try {
+    const current = await syncPayment(order);
+    if (current.payment_status !== 'paid') return res.json({ paid: false });
+    res.json({ paid: true, ...receipt(orderWithItems(current)) });
+  } catch (err) {
+    console.error(`Payment check failed for ${order.order_number}:`, err?.error || err);
+    res.status(502).json({ error: 'Could not check the payment yet.' });
+  }
 });
 
 // Customer order tracking (order number + phone)
@@ -626,3 +673,7 @@ app.use((err, req, res, next) => {
 });
 
 app.listen(PORT, () => console.log(`GetMeIn store running at http://localhost:${PORT}  (admin: /admin)`));
+
+// Recover paid orders we missed: the last 30 days at startup, then recent ones every 2 minutes.
+syncUnpaidOrders(30);
+setInterval(() => syncUnpaidOrders(2), 2 * 60e3).unref();

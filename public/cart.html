@@ -104,6 +104,7 @@
         render();
       }
 
+      let confirming = false; // a payment is being confirmed: keep the Pay button locked
       function render() {
         const items = cart.get();
         $('empty').classList.toggle('hidden', items.length > 0);
@@ -157,8 +158,10 @@
         $('wrap').textContent = money(wrap);
         $('wrap-row').classList.toggle('hidden', !wrap);
         $('total').textContent = money(total);
-        $('pay').textContent = `Pay ${money(total)} securely`;
-        $('pay').disabled = problems;
+        if (!confirming) {
+          $('pay').textContent = `Pay ${money(total)} securely`;
+          $('pay').disabled = problems;
+        }
 
         const left = cfg.freeShippingAbove - subtotal;
         $('ship-meter').classList.toggle('hidden', !(cfg.freeShippingAbove > 0));
@@ -190,6 +193,45 @@
         $('error').classList.toggle('hidden', !msg);
       }
 
+      // ---- Payment confirmation ----
+      const PENDING = 'gmi_pending_order';
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      const readPending = () => { try { return JSON.parse(localStorage.getItem(PENDING)); } catch { return null; } };
+      const savePending = p => localStorage.setItem(PENDING, JSON.stringify(p));
+
+      function finish(result) {
+        localStorage.removeItem(PENDING);
+        sessionStorage.setItem('gmi_last_order', JSON.stringify(result));
+        cart.clear();
+        location.href = '/order-success?no=' + encodeURIComponent(result.orderNumber);
+      }
+
+      // Asks our server to check with Razorpay. Returns true when the order is paid.
+      async function checkPaid(p) {
+        const r = await GMI.api('/api/checkout/confirm', { method: 'POST', body: { orderNumber: p.orderNumber, razorpayOrderId: p.razorpayOrderId } }).catch(() => null);
+        if (!r?.paid) return false;
+        finish(r);
+        return true;
+      }
+
+      // The customer has paid: keep trying, and never offer the Pay button again meanwhile.
+      async function confirmPayment(p, resp) {
+        confirming = true;
+        $('pay').disabled = true;
+        $('pay').textContent = 'Confirming payment…';
+        for (let i = 0; i < 60; i++) {
+          if (resp) {
+            const result = await GMI.api('/api/checkout/verify', { method: 'POST', body: resp }).catch(() => null);
+            if (result) return finish(result);
+          }
+          if (await checkPaid(p)) return;
+          if (i === 2) showError(`We're still confirming your payment for order ${p.orderNumber}. Please don't pay again. This page will update by itself.`);
+          await wait(i < 3 ? 2000 : 10000);
+        }
+        $('pay').textContent = 'Payment not confirmed yet';
+        showError(`We couldn't confirm your payment yet. Please don't pay again. Contact us with order ${p.orderNumber}.`);
+      }
+
       function validate(c) {
         if (c.name.trim().length < 2) return ['name', 'Please enter your full name.'];
         if (!/^[6-9]\d{9}$/.test(c.phone)) return ['phone', 'Please enter a valid 10-digit mobile number.'];
@@ -219,6 +261,8 @@
             method: 'POST',
             body: { customer, giftWrap: $('gift-wrap').checked, items: cart.get().map(i => ({ id: i.id, qty: i.qty, variant: i.variant })) },
           });
+          const pending = { orderNumber: order.orderNumber, razorpayOrderId: order.razorpayOrderId, at: Date.now() };
+          savePending(pending);
           const rzp = new Razorpay({
             key: order.key,
             amount: order.amount,
@@ -230,19 +274,16 @@
             prefill: { name: order.customer.name, email: order.customer.email, contact: order.customer.phone },
             notes: { order_number: order.orderNumber },
             theme: { color: '#123528' },
-            handler: async resp => {
-              btn.textContent = 'Confirming payment…';
-              try {
-                const result = await GMI.api('/api/checkout/verify', { method: 'POST', body: resp });
-                sessionStorage.setItem('gmi_last_order', JSON.stringify(result));
-                cart.clear();
-                location.href = '/order-success?no=' + encodeURIComponent(result.orderNumber);
-              } catch (err) {
-                showError(`We received your payment but couldn't confirm it automatically. Please contact us with order ${order.orderNumber}.`);
-                btn.disabled = false; render();
-              }
+            handler: resp => {
+              savePending({ ...pending, resp }); // kept so a page reload can finish the confirmation
+              confirmPayment(pending, resp);
             },
-            modal: { ondismiss: () => { btn.disabled = false; render(); } },
+            modal: { ondismiss: async () => {
+              if (confirming) return;
+              btn.textContent = 'Checking payment…';
+              if (await checkPaid(pending)) return;
+              btn.disabled = false; render();
+            } },
           });
           rzp.on('payment.failed', r => showError('Payment failed: ' + (r.error?.description || 'please try again.')));
           rzp.open();
@@ -254,6 +295,13 @@
       });
 
       await refresh();
+
+      // Came back after paying in a UPI app, or reloaded while confirming
+      const last = readPending();
+      if (last && Date.now() - last.at < 24 * 3600e3) {
+        if (last.resp) confirmPayment(last, last.resp);
+        else checkPaid(last);
+      } else if (last) localStorage.removeItem(PENDING);
     })();
   </script>
 </body>
